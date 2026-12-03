@@ -28,7 +28,7 @@ export function Footer({ settings }: { settings: StoreSettings }) {
               <span className="eyebrow mb-3 opacity-60">Help</span>
               <Link href="/lip-match">Lip Match quiz</Link>
               <Link href="/help#delivery">Delivery zones</Link>
-              <Link href="/help#returns">Swaps & hygiene</Link>
+              <Link href="/help#returns">No returns policy</Link>
               <Link href="/help#authenticity">Authenticity</Link>
             </div>
             <div className="col-span-2 flex flex-col sm:col-span-1">
@@ -44,6 +44,9 @@ export function Footer({ settings }: { settings: StoreSettings }) {
         <div className="flex flex-wrap justify-between gap-4 border-t border-band-ink/20 pt-7 text-xs tracking-[0.12em] opacity-70">
           <span>© {new Date().getFullYear()} Imports by Steph · Glam Shop</span>
           <span>Pay with M-Pesa</span>
+          <a href="https://studiomizani.com" target="_blank" rel="noopener noreferrer" className="link-underline">
+            Crafted by Studio Mizani
+          </a>
         </div>
       </div>
     </footer>

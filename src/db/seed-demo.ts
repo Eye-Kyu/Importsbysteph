@@ -171,7 +171,7 @@ async function add() {
   /* ── A second look, plus a scheduled and an ended campaign ─ */
   const [look] = await db
     .insert(s.looks)
-    .values({ slug: 'demo-red-carpet-lip', title: 'The red carpet lip.', subtitle: 'Classic Red liner, Cherry Pop matte and a dab of Lilac Dream shimmer in the centre.', active: true })
+    .values({ slug: 'demo-red-carpet-lip', title: 'The red carpet lip.', image: '/demo/looks/red-carpet-lip.jpg', subtitle: 'Classic Red liner, Cherry Pop matte and a dab of Lilac Dream shimmer in the centre.', active: true })
     .returning()
   ledger.looks.push(look.id)
   const spots: [string, number, number][] = [['define-me-lip-liner', 30, 55], ['velvet-kiss-matte-lipstick', 50, 62], ['lilac-shimmer-gloss', 68, 54]]
@@ -182,7 +182,7 @@ async function add() {
       values: {
         title: 'Valentine’s Red Edit (scheduled)', eyebrow: 'Coming soon · Valentine’s', headline: 'Red, but make it yours.',
         subheadline: 'Six reds for every undertone and a Glam Trio gift box. Goes live automatically on its start date.',
-        ctaLabel: 'Shop the reds', startsAt: new Date(now + 12 * 86400e3), endsAt: new Date(now + 26 * 86400e3),
+        ctaLabel: 'Shop the reds', heroImage: '/demo/campaigns/red-edit.jpg', startsAt: new Date(now + 12 * 86400e3), endsAt: new Date(now + 26 * 86400e3),
         published: true, earlyAccessHours: 24, channels: ['WhatsApp', 'Instagram'], lookId: look.id,
       },
       slugs: ['the-glam-trio', 'velvet-kiss-matte-lipstick', 'define-me-lip-liner'],
@@ -191,7 +191,7 @@ async function add() {
       values: {
         title: 'Back to School Gloss (ended)', eyebrow: 'Ended', headline: 'Gloss for every lecture.',
         subheadline: 'Our mini Gloss Party Set at a student price. This one is over, so the homepage ignores it.',
-        ctaLabel: 'Shop gloss', startsAt: new Date(now - 40 * 86400e3), endsAt: new Date(now - 26 * 86400e3),
+        ctaLabel: 'Shop gloss', heroImage: '/demo/campaigns/back-to-school.jpg', startsAt: new Date(now - 40 * 86400e3), endsAt: new Date(now - 26 * 86400e3),
         published: true, showCountdown: false, channels: ['TikTok'],
       },
       slugs: ['gloss-party-set', 'glass-glaze-gloss'],
@@ -200,7 +200,7 @@ async function add() {
       values: {
         title: 'Lip Care Week (draft)', eyebrow: 'Draft', headline: 'Soft lips, all week.',
         subheadline: 'Unpublished drafts never show on the store, even inside their dates.',
-        ctaLabel: 'Shop lip care', startsAt: new Date(now - 86400e3), endsAt: new Date(now + 6 * 86400e3), published: false,
+        ctaLabel: 'Shop lip care', heroImage: '/demo/campaigns/lip-care.jpg', startsAt: new Date(now - 86400e3), endsAt: new Date(now + 6 * 86400e3), published: false,
       },
       slugs: ['sugar-glow-lip-scrub', 'overnight-lip-mask', 'tinted-lip-balm'],
     },

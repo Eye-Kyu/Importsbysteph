@@ -2,7 +2,7 @@ import { getSettings } from '@/lib/settings'
 import { ksh } from '@/lib/format'
 
 export const dynamic = 'force-dynamic'
-export const metadata = { title: 'Delivery zones, swaps & authenticity' }
+export const metadata = { title: 'Delivery zones, sales policy & authenticity' }
 
 export default async function Help() {
   const s = await getSettings()
@@ -29,10 +29,10 @@ export default async function Help() {
     },
     {
       id: 'returns',
-      t: 'Swaps & hygiene',
+      t: 'All sales are final',
       b: (
         <p>
-          Got the wrong shade? Message us within {s.exchangeDays} days of delivery and we’ll swap it, as long as it’s unopened and still sealed. For hygiene, we can’t take back lip products that have been opened or swatched. If anything arrives damaged, send us a photo the same day and we’ll replace it.
+          We don’t accept returns or exchanges. Lip products can’t be resold once they leave us, for hygiene, so every sale is final. Not sure of a shade? Take the Lip Match quiz, check the swatches on each product page, or WhatsApp Steph a selfie in natural light before you order. If anything arrives damaged, send us a photo the same day and we’ll replace it.
         </p>
       ),
     },

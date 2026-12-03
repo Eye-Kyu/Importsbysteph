@@ -325,7 +325,9 @@ async function main() {
         featured: p.featured ?? false,
         swatchNote: p.swatchNote,
         details: p.details ?? [],
-        images: [],
+        // Temporary illustrated shots from scripts/make-demo-images.mjs: packshot, swatches, shade lineup.
+        // Replace them with real photos in Admin › Products.
+        images: [1, 2, 3].map((n) => `/demo/products/${p.slug}-${n}.jpg`),
         sortOrder: order++,
         ...p.lip,
       })
@@ -364,7 +366,7 @@ async function main() {
       slug: 'soft-glam-lip',
       title: 'The soft glam lip.',
       subtitle: 'Brown liner, a velvet nude and a drop of gloss in the centre. Everything she’s wearing is in stock today.',
-      image: null,
+      image: '/demo/looks/soft-glam-lip.jpg',
     })
     .returning()
   await db.insert(s.hotspots).values([
@@ -382,6 +384,7 @@ async function main() {
       headline: 'Glossy, juicy, totally you.',
       subheadline: 'New shimmer glosses, nudes made for melanin and our first Glam Trio. Launch prices for a limited time.',
       ctaLabel: 'Shop the drop',
+      heroImage: '/demo/campaigns/lilac-drop.jpg',
       startsAt: new Date(now - 24 * 3600e3),
       endsAt: new Date(now + 9 * 24 * 3600e3),
       published: true,
@@ -410,7 +413,6 @@ async function main() {
   const store: Record<string, unknown> = {
     delivery: DEFAULT_DELIVERY,
     sameDayCutoffHour: 14,
-    exchangeDays: 3,
     lowStockThreshold: 3,
     announcement: 'Same-day delivery in Nairobi · Pay with M-Pesa · 100% authentic imports',
     boutiqueAddress: '[Pick-up point address], Nairobi',

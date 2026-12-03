@@ -78,7 +78,7 @@ Card payments show as "Coming soon". Pesapal or Paystack can be added in `src/ap
 | `/product/[slug]` | Gallery, **shade picker** with real swatch colours and per-shade stock, **Shade guide** drawer, Lip profile (finish, coverage and wear meters, benefit tags, how to wear it), *Better together* pairings, reviews with skin tone and a *shade vs. photos* scale |
 | `/lip-match` | A 3-question **Lip Match** quiz (skin tone → vibe → finish). It recommends a shade **and** the closest liner, with one-tap “Add the combo” |
 | `/checkout` | One page, no account. The delivery zones are listed with fees, M-Pesa STK push, retry on failure, gift note |
-| `/order/[id]`, `/wishlist`, `/help` | Order confirmation, saved items, delivery zones, swaps & hygiene, authenticity |
+| `/order/[id]`, `/wishlist`, `/help` | Order confirmation, saved items, delivery zones, no-returns policy, authenticity |
 
 **How Lip Match picks a shade.** It reads each shade's swatch colour (the hex in Admin › Products) and sorts it into nude, brown, pink, red or berry. It then scores every in-stock shade against the customer's answers: shade family, the product's finish, and how light or deep the shade is for their skin tone. Add a new shade with an accurate swatch colour and the quiz can recommend it straight away. See `src/lib/shade.ts`.
 
@@ -103,14 +103,14 @@ Card payments show as "Coming soon". Pesapal or Paystack can be added in `src/ap
 - **Reviews:** customer's skin tone and how the shade compared with the photos.
 - **Settings:**
   - **delivery zones**: add, remove, reorder and edit fees
-  - same-day cut-off, unopened swap window, low-stock level
+  - same-day cut-off, low-stock level
   - announcement bar, pick-up point address and hours, Instagram
 
 ---
 
 ## 5. Replace before launch
 
-- **Photography.** Every image is a lilac placeholder that describes the shot that belongs there. Upload real product photos and swatches in Admin › Products, Campaigns and Lookbooks.
+- **Photography.** Products, looks and campaigns use temporary illustrated images from `public/demo/`, which are made by `node scripts/make-demo-images.mjs` and marked "DEMO IMAGE". Upload real product photos and swatches in Admin › Products, Campaigns and Lookbooks.
 - **Delivery zones.** The zones and fees come from the delivery sheet, which was cut off after Zone D. Add Zones F–I (and any others) in Admin › Settings. The **Countrywide courier** fee of KSh 400 is a placeholder.
 - **Pick-up point.** Set your address and opening hours in Admin › Settings.
 - **Products, shade names, swatch colours and prices.** These are seed examples.

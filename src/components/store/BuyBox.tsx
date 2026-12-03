@@ -40,14 +40,12 @@ const FAMILY_NOTE: Record<string, string> = {
 export function BuyBox({
   p,
   cutoffHour,
-  exchangeDays,
   lowStock,
   showStock,
   children,
 }: {
   p: BuyBoxProduct
   cutoffHour: number
-  exchangeDays: number
   lowStock: number
   showStock: boolean
   children?: React.ReactNode
@@ -274,7 +272,7 @@ export function BuyBox({
         </li>
         <li className="flex gap-3.5 border-b border-line py-4 leading-snug">
           <PackageCheck size={19} strokeWidth={1.4} className="shrink-0" />
-          <span>Wrong shade? Swap it unopened within {exchangeDays} days. Opened lip products can’t be returned.</span>
+          <span>All sales are final: no returns or exchanges. Not sure of your shade? Take the Lip Match quiz first.</span>
         </li>
         <li>
           <a

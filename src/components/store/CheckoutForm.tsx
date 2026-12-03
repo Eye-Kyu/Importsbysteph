@@ -11,7 +11,7 @@ import { cartSubtotal, useCart } from '@/store/cart'
 
 type Stage = { kind: 'form' } | { kind: 'waiting'; id: string; number: number } | { kind: 'failed'; id: string; message: string }
 
-export function CheckoutForm({ delivery, cutoffHour, exchangeDays }: { delivery: DeliveryOption[]; cutoffHour: number; exchangeDays: number }) {
+export function CheckoutForm({ delivery, cutoffHour }: { delivery: DeliveryOption[]; cutoffHour: number }) {
   const router = useRouter()
   const { items, clear } = useCart()
   const [mounted, setMounted] = useState(false)
@@ -335,7 +335,7 @@ export function CheckoutForm({ delivery, cutoffHour, exchangeDays }: { delivery:
           <button disabled={busy} className="btn btn-solid min-h-16 w-full text-[13px]">
             {busy ? <Spinner /> : `Pay ${ksh(total)} with M-Pesa`}
           </button>
-          <p className="-mt-6 text-center text-xs text-muted">100% authentic imports · Swap unopened items within {exchangeDays} days</p>
+          <p className="-mt-6 text-center text-xs text-muted">100% authentic imports · All sales are final</p>
         </form>
 
         <aside className="hidden lg:block">

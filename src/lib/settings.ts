@@ -7,8 +7,7 @@ export type { DeliveryOption }
 
 export type StoreSettings = {
   delivery: DeliveryOption[]
-  sameDayCutoffHour: number
-  exchangeDays: number
+  sameDayCutoffHour: number
   lowStockThreshold: number
   announcement: string
   boutiqueAddress: string
@@ -18,8 +17,7 @@ export type StoreSettings = {
 
 export const DEFAULT_SETTINGS: StoreSettings = {
   delivery: DEFAULT_DELIVERY,
-  sameDayCutoffHour: 14,
-  exchangeDays: 3,
+  sameDayCutoffHour: 14,
   lowStockThreshold: 3,
   announcement: 'Same-day delivery in Nairobi · Pay with M-Pesa · 100% authentic imports',
   boutiqueAddress: 'Nairobi, Kenya',

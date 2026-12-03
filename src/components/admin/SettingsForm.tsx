@@ -48,8 +48,7 @@ export function SettingsForm({ s }: { s: StoreSettings }) {
             <Plus size={15} /> Add a delivery zone
           </button>
           <div className="grid gap-4 md:grid-cols-3">
-            <Field label="Same-day cut-off (hour, 24h)"><input name="sameDayCutoffHour" type="number" min={8} max={22} defaultValue={s.sameDayCutoffHour} className="field" /></Field>
-            <Field label="Unopened swap window (days)"><input name="exchangeDays" type="number" min={0} max={60} defaultValue={s.exchangeDays} className="field" /></Field>
+            <Field label="Same-day cut-off (hour, 24h)"><input name="sameDayCutoffHour" type="number" min={8} max={22} defaultValue={s.sameDayCutoffHour} className="field" /></Field>
             <Field label="“Running low” at or below"><input name="lowStockThreshold" type="number" min={1} max={20} defaultValue={s.lowStockThreshold} className="field" /></Field>
           </div>
         </section>

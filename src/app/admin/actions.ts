@@ -309,7 +309,6 @@ export async function saveSettings(_: ActionState, f: FormData): Promise<ActionS
   const values: Record<string, unknown> = {
     delivery,
     sameDayCutoffHour: num(f, 'sameDayCutoffHour') ?? 14,
-    exchangeDays: num(f, 'exchangeDays') ?? 3,
     lowStockThreshold: num(f, 'lowStockThreshold') ?? 3,
     announcement: str(f, 'announcement'),
     boutiqueAddress: str(f, 'boutiqueAddress'),

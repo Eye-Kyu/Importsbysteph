@@ -258,7 +258,7 @@ export default async function Home() {
             { t: 'Same-day in Nairobi', b: `Order by ${cutoff} and it’s on your lips tonight. Pick Up Mtaani and courier countrywide.` },
             { t: 'Pay with M-Pesa', b: 'One prompt on your phone at checkout. No paybill numbers to type.' },
             { t: '100% authentic', b: 'Imported from authorised sellers, sealed, and stored away from heat.' },
-            { t: 'Wrong shade?', b: `Swap it unopened within ${settings.exchangeDays} days. Opened lip products can’t be returned, for hygiene.` },
+            { t: 'Shade help first', b: 'All sales are final, with no returns or exchanges, so take the Lip Match quiz or WhatsApp us a selfie before you order.' },
           ].map((x, i) => (
             <Reveal key={x.t} delay={i * 0.08} className="flex flex-col gap-2">
               <span className="font-display text-xl">{x.t}</span>

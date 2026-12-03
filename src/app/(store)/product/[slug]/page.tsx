@@ -73,8 +73,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
               swatchNote: p.swatchNote,
               variants: p.variants.map((v) => ({ id: v.id, colour: v.colour, colourHex: v.colourHex, size: v.size, stock: v.stock, price: v.price })),
             }}
-            cutoffHour={settings.sameDayCutoffHour}
-            exchangeDays={settings.exchangeDays}
+            cutoffHour={settings.sameDayCutoffHour}
             lowStock={settings.lowStockThreshold}
             showStock={showStock}
           >
