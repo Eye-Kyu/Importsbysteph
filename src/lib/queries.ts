@@ -1,0 +1,154 @@
+import 'server-only'
+import { and, asc, desc, eq, gte, ilike, inArray, lte, or } from 'drizzle-orm'
+import { db, schema } from '@/db'
+import type { Category, Product, Variant } from '@/db/schema'
+
+const s = schema
+
+export type ProductWithVariants = Product & { variants: Variant[] }
+
+export type CardProduct = {
+  id: string
+  slug: string
+  name: string
+  category: Category
+  subtitle: string | null
+  price: number
+  fromPrice: boolean
+  image: string | null
+  hoverImage: string | null
+  badge: string | null
+  colours: { name: string; hex: string }[]
+  totalStock: number
+  /** Smallest stock among in-stock shades, used for “Only X left” nudges */
+  lowest: { shade: string; stock: number } | null
+  benefit: string | null
+  finish: string | null
+  /** Default variant for one-tap “Quick add” (first in stock) */
+  quickVariant: { id: string; colour: string; size: string; price: number } | null
+  shadeCount: number
+  /** Every shade in the first size, for the quick-add shade picker */
+  options: { id: string; colour: string; colourHex: string; size: string; stock: number; price: number }[]
+}
+
+export function toCard(p: ProductWithVariants): CardProduct {
+  const vs = [...p.variants].sort((a, b) => a.sortOrder - b.sortOrder)
+  const prices = vs.map((v) => v.price ?? p.price)
+  const minPrice = prices.length ? Math.min(...prices) : p.price
+  const colours: CardProduct['colours'] = []
+  for (const v of vs) if (!colours.find((c) => c.name === v.colour)) colours.push({ name: v.colour, hex: v.colourHex })
+  const inStock = vs.filter((v) => v.stock > 0)
+  const lowest = inStock.length ? inStock.reduce((a, b) => (b.stock < a.stock ? b : a)) : null
+  const q = inStock[0]
+  return {
+    id: p.id,
+    slug: p.slug,
+    name: p.name,
+    category: p.category,
+    subtitle: p.subtitle,
+    price: minPrice,
+    fromPrice: new Set(prices).size > 1,
+    image: p.images[0] ?? null,
+    hoverImage: p.images[1] ?? null,
+    badge: p.badge,
+    colours,
+    totalStock: vs.reduce((n, v) => n + v.stock, 0),
+    lowest: lowest ? { shade: lowest.colour, stock: lowest.stock } : null,
+    benefit: p.benefit,
+    finish: p.finish,
+    quickVariant: q ? { id: q.id, colour: q.colour, size: q.size, price: q.price ?? p.price } : null,
+    shadeCount: colours.length,
+    options: vs
+      .filter((v) => v.size === (q?.size ?? vs[0]?.size))
+      .map((v) => ({ id: v.id, colour: v.colour, colourHex: v.colourHex, size: v.size, stock: v.stock, price: v.price ?? p.price })),
+  }
+}
+
+export async function getProducts(opts: {
+  category?: Category
+  sort?: 'new' | 'price-asc' | 'price-desc'
+  q?: string
+  min?: number
+  max?: number
+  ids?: string[]
+  limit?: number
+} = {}) {
+  const where = [eq(s.products.active, true)]
+  if (opts.category) where.push(eq(s.products.category, opts.category))
+  if (opts.q) where.push(or(ilike(s.products.name, `%${opts.q}%`), ilike(s.products.description, `%${opts.q}%`))!)
+  if (opts.min) where.push(gte(s.products.price, opts.min))
+  if (opts.max) where.push(lte(s.products.price, opts.max))
+  if (opts.ids) {
+    if (!opts.ids.length) return []
+    where.push(inArray(s.products.id, opts.ids))
+  }
+  const orderBy =
+    opts.sort === 'price-asc'
+      ? [asc(s.products.price)]
+      : opts.sort === 'price-desc'
+        ? [desc(s.products.price)]
+        : opts.sort === 'new'
+          ? [desc(s.products.createdAt)]
+          : [desc(s.products.featured), asc(s.products.sortOrder)]
+  const rows = await db.query.products.findMany({
+    where: and(...where),
+    orderBy,
+    limit: opts.limit,
+    with: { variants: true },
+  })
+  return rows.map(toCard)
+}
+
+export async function getProductBySlug(slug: string) {
+  const p = await db.query.products.findFirst({
+    where: and(eq(s.products.slug, slug), eq(s.products.active, true)),
+    with: {
+      variants: { orderBy: [asc(s.variants.sortOrder)] },
+      pairings: {
+        orderBy: [asc(s.pairings.sortOrder)],
+        with: { to: { with: { variants: true } } },
+      },
+      reviews: { where: eq(s.reviews.approved, true), orderBy: [desc(s.reviews.createdAt)], limit: 12 },
+    },
+  })
+  if (!p) return null
+  return {
+    ...p,
+    pairs: p.pairings.map((x) => x.to).filter((x) => x.active).map(toCard),
+  }
+}
+
+/** The campaign that is published and running right now (latest start wins). */
+export async function getActiveCampaign() {
+  const now = new Date()
+  const c = await db.query.campaigns.findFirst({
+    where: and(eq(s.campaigns.published, true), lte(s.campaigns.startsAt, now), gte(s.campaigns.endsAt, now)),
+    orderBy: [desc(s.campaigns.startsAt)],
+    with: {
+      products: {
+        orderBy: [asc(s.campaignProducts.sortOrder)],
+        with: { product: { with: { variants: true } } },
+      },
+    },
+  })
+  if (!c) return null
+  return { ...c, items: c.products.map((cp) => toCard(cp.product)) }
+}
+
+export async function getLook(lookId?: string | null) {
+  const look = await db.query.looks.findFirst({
+    where: lookId ? eq(s.looks.id, lookId) : eq(s.looks.active, true),
+    orderBy: [desc(s.looks.createdAt)],
+    with: {
+      hotspots: {
+        orderBy: [asc(s.hotspots.sortOrder)],
+        with: { product: { with: { variants: true } } },
+      },
+    },
+  })
+  if (!look) return null
+  return {
+    ...look,
+    spots: look.hotspots.map((h) => ({ id: h.id, x: h.x, y: h.y, product: toCard(h.product) })),
+  }
+}

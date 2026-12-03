@@ -1,0 +1,14 @@
+node_modules
+.next
+.env
+.env.local
+uploads/*
+!uploads/.gitkeep
+*.tsbuildinfo
+next-env.d.ts
+.fallow
+.env.vercel
+
+.vercel
+.env*
+!.env.example

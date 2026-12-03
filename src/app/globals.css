@@ -1,0 +1,352 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/cormorant-garamond/wght.css';
+@import '@fontsource-variable/cormorant-garamond/wght-italic.css';
+@import '@fontsource-variable/jost/wght.css';
+@import '@fontsource-variable/montserrat/wght.css';
+@import '@fontsource-variable/montserrat/wght-italic.css';
+
+/* ── Imports by Steph tokens ──────────────────────────────
+   Light = white & black with lilac. Dark = black & white with lilac.
+   #E2A9F1 is a fill colour (buttons, bands, highlights). On white it is too
+   pale for text, so text accents use --accent-text (deep lilac in light mode). */
+:root,
+[data-theme='day'] {
+  --lilac: #e2a9f1;
+  --bg: #ffffff;
+  --ink: #0a0a0a;
+  --muted: #5f5763;
+  --line: #ebddf0;
+  --soft: #f8eefb;
+  --card: #ffffff;
+  --photo: #f3e2f8;
+  --photo-ink: #7a5a86;
+  --accent: #e2a9f1;
+  --accent-ink: #0a0a0a;
+  --accent-text: #7e3396;
+  --band: #0a0a0a;
+  --band-ink: #e2a9f1;
+  color-scheme: light;
+}
+
+[data-theme='night'] {
+  --lilac: #e2a9f1;
+  --bg: #0a0a0a;
+  --ink: #ffffff;
+  --muted: #b9afbd;
+  --line: #2b2230;
+  --soft: #161118;
+  --card: #141015;
+  --photo: #1e1622;
+  --photo-ink: #b79cc2;
+  --accent: #e2a9f1;
+  --accent-ink: #0a0a0a;
+  --accent-text: #e2a9f1;
+  --band: #e2a9f1;
+  --band-ink: #0a0a0a;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-soft: var(--soft);
+  --color-card: var(--card);
+  --color-photo: var(--photo);
+  --color-photo-ink: var(--photo-ink);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-text: var(--accent-text);
+  --color-lilac: var(--lilac);
+  --color-band: var(--band);
+  --color-band-ink: var(--band-ink);
+
+  --font-display: 'Montserrat Variable', 'Montserrat', ui-sans-serif, system-ui, sans-serif;
+  --font-serif: 'Cormorant Garamond Variable', 'Cormorant Garamond', Georgia, serif;
+  --font-sans: 'Jost Variable', 'Jost', ui-sans-serif, system-ui, sans-serif;
+
+  --ease-lux: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --breakpoint-xs: 420px;
+}
+
+/* The always-black Lip Match band keeps fixed colours in both themes */
+.glam-band {
+  --bg: #0a0a0a;
+  --ink: #ffffff;
+  --muted: #c3b9c7;
+  --line: #33283a;
+  --soft: #161118;
+  --photo: #1e1622;
+  --photo-ink: #b79cc2;
+  --accent: #e2a9f1;
+  --accent-ink: #0a0a0a;
+  --accent-text: #e2a9f1;
+  --card: #141015;
+  background: var(--bg);
+  color: var(--ink);
+}
+
+/* Logo swaps with the theme */
+.logo-ink {
+  display: block;
+}
+.logo-lilac {
+  display: none;
+}
+[data-theme='night'] .logo-ink,
+.glam-band .logo-ink {
+  display: none;
+}
+[data-theme='night'] .logo-lilac,
+.glam-band .logo-lilac {
+  display: block;
+}
+
+/* Display headings: bold Montserrat, with a swooshy italic serif for <em> */
+@layer components {
+  .font-display {
+    font-weight: 600;
+    letter-spacing: -0.02em;
+  }
+  .font-display em {
+    font-family: var(--font-serif);
+    font-style: italic;
+    font-weight: 500;
+    letter-spacing: 0;
+    color: var(--accent-text);
+  }
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    scroll-behavior: smooth;
+  }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-weight: 400;
+    -webkit-font-smoothing: antialiased;
+    transition:
+      background-color 0.6s var(--ease-lux),
+      color 0.6s var(--ease-lux);
+  }
+  ::selection {
+    background: var(--lilac);
+    color: #0a0a0a;
+  }
+  :focus-visible {
+    outline: 1.5px solid var(--ink);
+    outline-offset: 3px;
+  }
+  button {
+    cursor: pointer;
+  }
+  input,
+  textarea,
+  select {
+    font: inherit;
+  }
+}
+
+@layer components {
+  .eyebrow {
+    font-size: 11px;
+    letter-spacing: 0.24em;
+    text-transform: uppercase;
+  }
+  @media (min-width: 768px) {
+    .eyebrow {
+      font-size: 12px;
+    }
+  }
+  .container-lux {
+    width: 100%;
+    max-width: 1360px;
+    margin-inline: auto;
+    padding-inline: 20px;
+  }
+  @media (min-width: 768px) {
+    .container-lux {
+      padding-inline: 32px;
+    }
+  }
+  @media (min-width: 1024px) {
+    .container-lux {
+      padding-inline: 40px;
+    }
+  }
+
+  /* Buttons — letter-spacing "breathes" on hover */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    min-height: 52px;
+    padding-inline: 28px;
+    font-size: 12px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    transition:
+      letter-spacing 0.45s var(--ease-lux),
+      background-color 0.3s,
+      color 0.3s,
+      border-color 0.3s,
+      transform 0.2s;
+    user-select: none;
+  }
+  .btn:active {
+    transform: scale(0.98);
+  }
+  @media (hover: hover) {
+    .btn:hover {
+      letter-spacing: 0.24em;
+    }
+  }
+  .btn-solid {
+    background: var(--ink);
+    color: var(--bg);
+  }
+  .btn-accent {
+    background: var(--accent);
+    color: var(--accent-ink);
+  }
+  .btn {
+    border-radius: 999px;
+  }
+  .btn-line {
+    border: 1px solid currentColor;
+  }
+  .btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .link-underline {
+    background-image: linear-gradient(currentColor, currentColor);
+    background-size: 0% 1px;
+    background-position: 0 100%;
+    background-repeat: no-repeat;
+    transition: background-size 0.5s var(--ease-lux);
+    padding-bottom: 2px;
+  }
+  .link-underline:hover,
+  .link-underline[aria-current='page'] {
+    background-size: 100% 1px;
+  }
+
+  .field {
+    height: 52px;
+    width: 100%;
+    padding-inline: 16px;
+    border: 1px solid var(--line);
+    background: var(--card);
+    color: var(--ink);
+    font-size: 15px;
+    transition: border-color 0.25s;
+    border-radius: 0;
+  }
+  .field:focus {
+    outline: none;
+    border-color: var(--ink);
+  }
+  .field::placeholder {
+    color: var(--muted);
+    opacity: 0.8;
+  }
+
+  /* Slow image zoom on hover inside any .zoom-host */
+  .zoom-img {
+    transition: transform 1.4s var(--ease-lux);
+  }
+  @media (hover: hover) {
+    .zoom-host:hover .zoom-img {
+      transform: scale(1.05);
+    }
+  }
+
+  /* Horizontal swipe rails on phones: keep the page margin when snapping */
+  .rail {
+    scroll-padding-inline: 20px;
+    overscroll-behavior-x: contain;
+  }
+  @media (min-width: 768px) {
+    .rail {
+      scroll-padding-inline: 32px;
+    }
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+}
+
+/* Promise marquee on the homepage (content is duplicated, so -50% loops seamlessly) */
+@keyframes marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+/* Hotspot pulse */
+@keyframes ring-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgb(255 255 255 / 0.55);
+  }
+  100% {
+    box-shadow: 0 0 0 16px rgb(255 255 255 / 0);
+  }
+}
+.hotspot-pulse {
+  animation: ring-pulse 2.2s var(--ease-lux) infinite;
+}
+
+/* Bag icon bounce when an item lands */
+@keyframes bag-bump {
+  0% { transform: scale(1); }
+  30% { transform: scale(1.28) rotate(-6deg); }
+  60% { transform: scale(0.94) rotate(3deg); }
+  100% { transform: scale(1); }
+}
+.bag-bump {
+  animation: bag-bump 0.6s var(--ease-lux);
+}
+
+/* Custom cursor: hide the native one only on elements that opt in */
+html.has-cursor,
+html.has-cursor a,
+html.has-cursor button,
+html.has-cursor [role='button'] {
+  cursor: none;
+}
+html.has-cursor input,
+html.has-cursor textarea,
+html.has-cursor select {
+  cursor: text;
+}
+
+/* Theme switch — circular reveal via the View Transitions API */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

@@ -1,0 +1,51 @@
+import Link from 'next/link'
+import { Newsletter } from './Newsletter'
+import type { StoreSettings } from '@/lib/settings'
+
+export function Footer({ settings }: { settings: StoreSettings }) {
+  return (
+    <footer className="bg-band text-band-ink">
+      <div className="container-lux flex flex-col gap-14 pb-28 pt-16 md:pb-10 md:pt-20">
+        <div className="grid gap-12 lg:grid-cols-[1.2fr_1fr]">
+          <div className="flex max-w-lg flex-col gap-4">
+            <h2 className="font-display text-4xl leading-tight">Join the Glam List</h2>
+            <p className="text-sm leading-relaxed opacity-80">
+              First dibs on every new shade, restock alerts for your favourites, and a birthday treat from Steph.
+            </p>
+            <Newsletter />
+          </div>
+          <div className="grid grid-cols-2 gap-10 text-sm leading-8 sm:grid-cols-3">
+            <div className="flex flex-col">
+              <span className="eyebrow mb-3 opacity-60">Shop</span>
+              <Link href="/shop?sort=new">New In</Link>
+              <Link href="/shop/lipstick">Lipsticks</Link>
+              <Link href="/shop/lip-gloss">Lip Gloss</Link>
+              <Link href="/shop/lip-liner">Lip Liners</Link>
+              <Link href="/shop/lip-care">Lip Care</Link>
+              <Link href="/shop/bundles">Bundles</Link>
+            </div>
+            <div className="flex flex-col">
+              <span className="eyebrow mb-3 opacity-60">Help</span>
+              <Link href="/lip-match">Lip Match quiz</Link>
+              <Link href="/help#delivery">Delivery zones</Link>
+              <Link href="/help#returns">Swaps & hygiene</Link>
+              <Link href="/help#authenticity">Authenticity</Link>
+            </div>
+            <div className="col-span-2 flex flex-col sm:col-span-1">
+              <span className="eyebrow mb-3 opacity-60">Visit us</span>
+              <span>{settings.boutiqueAddress}</span>
+              {settings.openingHours && <span>{settings.openingHours}</span>}
+              <a href={`https://instagram.com/${settings.instagram}`} target="_blank" rel="noopener noreferrer">
+                @{settings.instagram}
+              </a>
+            </div>
+          </div>
+        </div>
+        <div className="flex flex-wrap justify-between gap-4 border-t border-band-ink/20 pt-7 text-xs tracking-[0.12em] opacity-70">
+          <span>© {new Date().getFullYear()} Imports by Steph · Glam Shop</span>
+          <span>Pay with M-Pesa</span>
+        </div>
+      </div>
+    </footer>
+  )
+}
