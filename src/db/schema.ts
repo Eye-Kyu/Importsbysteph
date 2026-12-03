@@ -213,6 +213,26 @@ export const orderItems = pgTable('order_items', {
   qty: integer('qty').notNull(),
 })
 
+/** Instagram-style stories on the homepage. Slides with the same `group` share one circle. */
+export const stories = pgTable(
+  'stories',
+  {
+    id: id(),
+    group: text('group').notNull(), // circle label: New batch, Bestsellers, Featured, Promo…
+    media: text('media').notNull(),
+    mediaType: text('media_type').$type<'image' | 'video'>().notNull().default('image'),
+    caption: text('caption'),
+    ctaLabel: text('cta_label'),
+    href: text('href'),
+    durationSec: integer('duration_sec').notNull().default(5),
+    sortOrder: integer('sort_order').notNull().default(0),
+    active: boolean('active').notNull().default(true),
+    expiresAt: timestamp('expires_at', { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [index('stories_order_idx').on(t.active, t.sortOrder)],
+)
+
 /** Only reviews from real customers, shown once the owner approves them. */
 export const reviews = pgTable('reviews', {
   id: id(),
@@ -290,3 +310,4 @@ export type Order = typeof orders.$inferSelect
 export type OrderItem = typeof orderItems.$inferSelect
 export type Look = typeof looks.$inferSelect
 export type Hotspot = typeof hotspots.$inferSelect
+export type Story = typeof stories.$inferSelect

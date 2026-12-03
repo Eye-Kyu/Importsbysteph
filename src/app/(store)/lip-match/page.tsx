@@ -68,7 +68,7 @@ export default async function LipMatchPage() {
         <div className="flex items-center gap-4">
           <ShieldCheck size={28} strokeWidth={1.2} className="shrink-0 text-accent-text" />
           <p className="max-w-xl text-[15px] leading-relaxed text-muted">
-            Every product is a 100% authentic import, sealed and stored away from heat. Still not sure? Send Steph a selfie on WhatsApp and she’ll pick your shade.
+            Every product is a 100% authentic import, sealed and stored away from heat. Still not sure? Message Steph on WhatsApp and she’ll help you pick your shade.
           </p>
         </div>
       </section>

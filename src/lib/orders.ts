@@ -1,12 +1,14 @@
 import 'server-only'
 import { and, eq, sql } from 'drizzle-orm'
+import { after } from 'next/server'
 import { db, schema } from '@/db'
+import { notifyOrderPaid } from './whatsapp'
 
 const s = schema
 
 /** Idempotent: only the first call for a pending order takes effect. */
 export async function markOrderPaid(orderId: string, receipt: string | null, desc?: string) {
-  return db.transaction(async (tx) => {
+  const paid = await db.transaction(async (tx) => {
     const [o] = await tx
       .update(s.orders)
       .set({ status: 'PAID', paidAt: new Date(), mpesaReceipt: receipt, mpesaResultDesc: desc ?? 'Paid' })
@@ -23,6 +25,15 @@ export async function markOrderPaid(orderId: string, receipt: string | null, des
     }
     return true
   })
+  // Thank-you to the client + sale alert to Steph, once, after the response is sent.
+  if (paid) {
+    try {
+      after(() => notifyOrderPaid(orderId))
+    } catch {
+      void notifyOrderPaid(orderId)
+    }
+  }
+  return paid
 }
 
 export async function markOrderFailed(orderId: string, desc: string) {

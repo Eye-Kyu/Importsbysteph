@@ -2,10 +2,10 @@
 import { motion } from 'motion/react'
 import { MessageCircle } from 'lucide-react'
 import { usePathname } from 'next/navigation'
+import { WHATSAPP, waTo } from '@/lib/whatsapp-number'
 
 export function waLink(text: string) {
-  const n = process.env.NEXT_PUBLIC_WHATSAPP || ''
-  return `https://wa.me/${n}?text=${encodeURIComponent(text)}`
+  return waTo(WHATSAPP, text)
 }
 
 /** Floating “Shade help” — collapses to an icon on mobile. */

@@ -9,7 +9,7 @@ import path from 'node:path'
 import { db, schema } from '@/db'
 import { createSession, destroySession, requireAdmin } from '@/lib/auth'
 import { rateLimit } from '@/lib/rate-limit'
-import { slugify } from '@/lib/format'
+import { isVideoUrl, slugify } from '@/lib/format'
 import type { Category, OrderStatus } from '@/db/schema'
 import { headers } from 'next/headers'
 
@@ -280,6 +280,44 @@ export async function deleteLook(f: FormData) {
   await db.delete(s.looks).where(eq(s.looks.id, str(f, 'id')))
   revalidateStore()
   redirect('/admin/looks')
+}
+
+/* ─── Stories ────────────────────────────────────────── */
+
+export async function saveStory(_: ActionState, f: FormData): Promise<ActionState> {
+  await requireAdmin()
+  const id = opt(f, 'id')
+  const group = str(f, 'group')
+  const media = str(f, 'media')
+  if (!group) return { error: 'Give the story a circle name, e.g. New batch.' }
+  if (!media) return { error: 'Upload a photo or a short video.' }
+  const expires = str(f, 'expiresAt')
+  const data = {
+    group: group.slice(0, 24),
+    media,
+    mediaType: (isVideoUrl(media) ? 'video' : 'image') as 'image' | 'video',
+    caption: opt(f, 'caption'),
+    ctaLabel: opt(f, 'ctaLabel'),
+    href: opt(f, 'href'),
+    durationSec: Math.min(15, Math.max(2, num(f, 'durationSec') ?? 5)),
+    sortOrder: num(f, 'sortOrder') ?? 0,
+    active: bool(f, 'active'),
+    // The story stays up until the end of that day, Nairobi time.
+    expiresAt: expires ? new Date(`${expires}T23:59:59+03:00`) : null,
+  }
+  let sid = id
+  if (sid) await db.update(s.stories).set(data).where(eq(s.stories.id, sid))
+  else sid = (await db.insert(s.stories).values(data).returning({ id: s.stories.id }))[0].id
+  revalidateStore()
+  if (!id) redirect(`/admin/stories/${sid}?saved=1`)
+  return { ok: true, message: 'Saved' }
+}
+
+export async function deleteStory(f: FormData) {
+  await requireAdmin()
+  await db.delete(s.stories).where(eq(s.stories.id, str(f, 'id')))
+  revalidateStore()
+  redirect('/admin/stories')
 }
 
 /* ─── Reviews ────────────────────────────────────────── */

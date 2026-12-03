@@ -2,9 +2,10 @@ import Link from 'next/link'
 import { Newsletter } from './Newsletter'
 import type { StoreSettings } from '@/lib/settings'
 import { SocialIcon, socialItems } from '@/components/ui/Social'
+import { WHATSAPP } from '@/lib/whatsapp-number'
 
 export function Footer({ settings }: { settings: StoreSettings }) {
-  const socials = socialItems({ ...settings, whatsapp: process.env.NEXT_PUBLIC_WHATSAPP })
+  const socials = socialItems({ ...settings, whatsapp: WHATSAPP })
   return (
     <footer className="bg-band text-band-ink">
       <div className="container-lux flex flex-col gap-14 pb-28 pt-16 md:pb-10 md:pt-20">

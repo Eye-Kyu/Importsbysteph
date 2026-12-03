@@ -1,5 +1,5 @@
 import 'server-only'
-import { and, asc, desc, eq, gte, ilike, inArray, lte, or } from 'drizzle-orm'
+import { and, asc, desc, eq, gte, ilike, inArray, isNull, lte, or } from 'drizzle-orm'
 import { db, schema } from '@/db'
 import type { Category, Product, Variant } from '@/db/schema'
 
@@ -151,4 +151,23 @@ export async function getLook(lookId?: string | null) {
     ...look,
     spots: look.hotspots.map((h) => ({ id: h.id, x: h.x, y: h.y, product: toCard(h.product) })),
   }
+}
+
+export type StorySlide = { id: string; media: string; mediaType: 'image' | 'video'; caption: string | null; ctaLabel: string | null; href: string | null; durationSec: number }
+export type StoryGroup = { name: string; slides: StorySlide[] }
+
+/** Live stories, grouped into circles in the order the owner set. */
+export async function getStories(): Promise<StoryGroup[]> {
+  const now = new Date()
+  const rows = await db.query.stories.findMany({
+    where: and(eq(s.stories.active, true), or(isNull(s.stories.expiresAt), gte(s.stories.expiresAt, now))),
+    orderBy: [asc(s.stories.sortOrder), asc(s.stories.createdAt)],
+  })
+  const groups = new Map<string, StorySlide[]>()
+  for (const r of rows) {
+    const list = groups.get(r.group) ?? []
+    list.push({ id: r.id, media: r.media, mediaType: r.mediaType, caption: r.caption, ctaLabel: r.ctaLabel, href: r.href, durationSec: r.durationSec })
+    groups.set(r.group, list)
+  }
+  return [...groups].map(([name, slides]) => ({ name, slides }))
 }

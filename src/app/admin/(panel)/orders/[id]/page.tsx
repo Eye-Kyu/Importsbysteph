@@ -8,6 +8,8 @@ import { PageHead } from '@/components/admin/AdminShell'
 import { StatusPill, SubmitButton } from '@/components/admin/ui'
 import { ksh, prettyPhone } from '@/lib/format'
 import { getSettings } from '@/lib/settings'
+import { waTo } from '@/lib/whatsapp-number'
+import { clientBrief, type BriefOrder } from '@/lib/order-messages'
 
 const FLOW = ['PAID', 'PROCESSING', 'DISPATCHED', 'DELIVERED'] as const
 const NEXT: Record<string, { to: string; label: string; msg: (n: string, no: number) => string } | undefined> = {
@@ -93,6 +95,11 @@ export default async function OrderDetail({ params }: { params: Promise<{ id: st
             >
               <MessageCircle size={16} /> Message on WhatsApp
             </a>
+            {!['PENDING_PAYMENT', 'FAILED', 'CANCELLED'].includes(o.status) && (
+              <a href={waTo(o.phone, clientBrief(o as BriefOrder, d?.title))} target="_blank" rel="noopener noreferrer" className="btn btn-accent">
+                <MessageCircle size={16} /> Send thank-you brief
+              </a>
+            )}
           </section>
           {step && (
             <form action={setOrderStatus} className="flex flex-col gap-3 border border-line bg-card p-5 md:p-6">

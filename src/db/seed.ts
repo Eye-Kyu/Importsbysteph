@@ -297,6 +297,7 @@ async function main() {
   console.log('Seeding Imports by Steph…')
 
   // Wipe catalogue tables (orders too — this is for a fresh dev database)
+  await db.delete(s.stories)
   await db.delete(s.hotspots)
   await db.delete(s.campaignProducts)
   await db.delete(s.campaigns)
@@ -400,6 +401,16 @@ async function main() {
     })),
   )
 
+  // Homepage stories, one circle per kind of post. Swap for real photos and clips in Admin › Stories.
+  await db.insert(s.stories).values([
+    { group: 'New batch', media: '/demo/campaigns/lilac-drop.jpg', caption: 'The Lilac Drop just landed 💜', ctaLabel: 'Shop the drop', href: '/shop?sort=new', sortOrder: 0 },
+    { group: 'New batch', media: '/demo/products/lilac-shimmer-gloss-2.jpg', caption: 'Lilac Shimmer Gloss, fresh out the box', href: '/product/lilac-shimmer-gloss', sortOrder: 1 },
+    { group: 'Bestsellers', media: '/demo/products/velvet-kiss-matte-lipstick-1.jpg', caption: 'Your #1: Velvet Kiss Matte', href: '/product/velvet-kiss-matte-lipstick', sortOrder: 2 },
+    { group: 'Bestsellers', media: '/demo/products/glass-glaze-gloss-1.jpg', caption: 'Glass Glaze, never sticky', href: '/product/glass-glaze-gloss', sortOrder: 3 },
+    { group: 'Featured', media: '/demo/products/the-glam-trio-1.jpg', caption: 'The Glam Trio: liner, lipstick, gloss', ctaLabel: 'Get the trio', href: '/product/the-glam-trio', sortOrder: 4 },
+    { group: 'Promo', media: '/demo/campaigns/lip-care.jpg', caption: 'Liner + gloss duos cost less together', ctaLabel: 'See bundles', href: '/shop/bundles', sortOrder: 5 },
+  ])
+
   // Sample reviews so the review blocks render in development. Never seeded on a
   // production build (SEED_IF_EMPTY), because the store labels reviews “Verified buyer”.
   if (process.env.SEED_IF_EMPTY !== '1') await db.insert(s.reviews).values([
@@ -431,7 +442,7 @@ async function main() {
     .values({ email, name: 'Steph', passwordHash: await bcrypt.hash(password, 10) })
     .onConflictDoNothing({ target: s.adminUsers.email })
 
-  console.log(`Done: ${products.length} products, 1 look, 1 live campaign. Admin login: ${email}`)
+  console.log(`Done: ${products.length} products, 1 look, 1 live campaign, 6 stories. Admin login: ${email}`)
 }
 
 main()

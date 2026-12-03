@@ -5,7 +5,7 @@ import { useActionState, useEffect, useRef, useState } from 'react'
 import { useFormStatus } from 'react-dom'
 import clsx from 'clsx'
 import { uploadFile, type ActionState } from '@/app/admin/actions'
-import { CATEGORY_LABEL } from '@/lib/format'
+import { CATEGORY_LABEL, isVideoUrl } from '@/lib/format'
 
 export function SubmitButton({ children, className, variant = 'solid' }: { children: React.ReactNode; className?: string; variant?: 'solid' | 'accent' | 'line' }) {
   const { pending } = useFormStatus()
@@ -137,7 +137,7 @@ export function ImageField({
           aspect,
           drag ? 'border-accent bg-soft' : 'border-line hover:border-muted',
         )}
-        style={url && !url.endsWith('.mp4') ? { backgroundImage: `url(${url})` } : undefined}
+        style={url && !isVideoUrl(url) ? { backgroundImage: `url(${url})` } : undefined}
       >
         {busy ? (
           <Loader2 className="animate-spin" />
@@ -145,7 +145,7 @@ export function ImageField({
           <span className="flex flex-col items-center gap-2 p-4 text-center">
             <ImagePlus size={22} strokeWidth={1.3} /> Drop a photo here or click to upload
           </span>
-        ) : url.endsWith('.mp4') ? (
+        ) : isVideoUrl(url) ? (
           <video src={url} muted autoPlay loop playsInline className="absolute inset-0 h-full w-full object-cover" />
         ) : null}
         {url && (

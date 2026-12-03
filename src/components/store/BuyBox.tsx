@@ -286,7 +286,7 @@ export function BuyBox({
           >
             <MessageCircle size={19} strokeWidth={1.4} className="shrink-0" />
             <span>
-              Torn between shades? <span className="link-underline">Send Steph a selfie on WhatsApp</span>
+              Torn between shades? <span className="link-underline">Ask Steph on WhatsApp</span>
             </span>
           </a>
         </li>
@@ -381,7 +381,7 @@ export function BuyBox({
               <p className="mt-5 text-sm leading-relaxed text-muted">
                 Screens show colour differently, so swatches are a guide. Not sure?{' '}
                 <a className="link-underline text-ink" href={waLink(`Hi Steph, which shade of the ${p.name} would suit my skin tone?`)} target="_blank" rel="noopener noreferrer">
-                  Send Steph a selfie
+                  Ask Steph on WhatsApp
                 </a>{' '}
                 and she’ll pick for you.
               </p>

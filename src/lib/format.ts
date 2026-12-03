@@ -47,3 +47,6 @@ export function slugify(s: string) {
     .trim()
     .replace(/[\s_-]+/g, '-')
 }
+
+/** Uploaded videos: local /media/*.mp4 or Cloudinary …/video/upload/… */
+export const isVideoUrl = (u: string) => /\.(mp4|webm|mov)(\?|#|$)/i.test(u) || /\/video\/upload\//.test(u)

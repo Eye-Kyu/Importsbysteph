@@ -1,20 +1,18 @@
 import Link from 'next/link'
-import { ShieldCheck, MessageCircle, Sparkles } from 'lucide-react'
+import { ShieldCheck, Sparkles } from 'lucide-react'
 import { desc, eq } from 'drizzle-orm'
 import { db, schema } from '@/db'
 import { Reveal } from '@/components/motion/Reveal'
 import { Magnetic } from '@/components/motion/Magnetic'
 import { Hero } from '@/components/store/Hero'
 import { ProductCard } from '@/components/store/ProductCard'
-import { ShopTheLook } from '@/components/store/ShopTheLook'
 import { Media } from '@/components/ui/Media'
-import { getActiveCampaign, getLook, getProducts } from '@/lib/queries'
+import { Stories } from '@/components/store/Stories'
+import { getActiveCampaign, getProducts, getStories } from '@/lib/queries'
 import { getSettings } from '@/lib/settings'
 import { ksh } from '@/lib/format'
 
 export const dynamic = 'force-dynamic'
-
-const WHATSAPP = process.env.NEXT_PUBLIC_WHATSAPP || ''
 
 const CATEGORIES = [
   { href: '/shop/lipstick', name: 'Lipsticks', benefit: 'Bold colour', from: 1200, shot: 'Lipstick bullets in a row, lilac backdrop' },
@@ -25,14 +23,14 @@ const CATEGORIES = [
 ]
 
 export default async function Home() {
-  const [campaign, settings, newIn, bestsellers, bundles] = await Promise.all([
+  const [campaign, settings, newIn, bestsellers, bundles, stories] = await Promise.all([
     getActiveCampaign(),
     getSettings(),
     getProducts({ sort: 'new', limit: 8 }),
     getProducts({ limit: 8 }),
     getProducts({ category: 'BUNDLE', limit: 3 }),
+    getStories(),
   ])
-  const look = await getLook(campaign?.lookId)
   const reviews = await db.query.reviews.findMany({
     where: eq(schema.reviews.approved, true),
     orderBy: [desc(schema.reviews.createdAt)],
@@ -69,6 +67,9 @@ export default async function Home() {
           )}
         </div>
       </div>
+
+      {/* Stories — new batches, bestsellers, featured picks and promos */}
+      <Stories groups={stories} />
 
       {/* Categories — swipe on phones, five-up on desktop */}
       <section aria-label="Shop by category" className="py-16 md:py-24">
@@ -161,10 +162,6 @@ export default async function Home() {
         </div>
       </section>
 
-      {look && look.spots.length > 0 && (
-        <ShopTheLook title={look.title} subtitle={look.subtitle} image={look.image} spots={look.spots} fullLook={campaign?.enableFullLook ?? true} />
-      )}
-
       {/* Bundles */}
       {bundles.length > 0 && (
         <section aria-labelledby="bundles-h" className="container-lux py-20 md:py-28">
@@ -201,7 +198,7 @@ export default async function Home() {
           </a>
         </div>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4 lg:grid-cols-5">
-          {['Customer selfie — glossy nude', 'Arm swatches, five shades', 'Customer selfie — bold berry', 'Unboxing the Glam Trio', 'Customer selfie — lilac shimmer'].map((label, i) => (
+          {['Customer photo — glossy nude', 'Arm swatches, five shades', 'Customer photo — bold berry', 'Unboxing the Glam Trio', 'Customer photo — lilac shimmer'].map((label, i) => (
             <Reveal key={i} delay={i * 0.06} className={i === 4 ? 'hidden lg:block' : i === 3 ? 'md:hidden lg:block' : ''}>
               <Media src={null} alt="Customer photo from Instagram" label={label} className="aspect-[4/5] rounded-2xl" sizes="(min-width: 1024px) 20vw, (min-width: 768px) 33vw, 50vw" />
             </Reveal>
@@ -224,33 +221,6 @@ export default async function Home() {
         )}
       </section>
 
-      {/* Shade help on WhatsApp */}
-      <section id="concierge" className="scroll-mt-24 bg-soft">
-        <div className="container-lux flex flex-col gap-8 py-16 md:py-24 lg:flex-row lg:items-center lg:justify-between">
-          <Reveal className="flex max-w-2xl flex-col gap-5">
-            <span className="eyebrow text-accent-text">Ask Steph</span>
-            <h2 className="font-display text-[clamp(36px,6vw,52px)] leading-[1.02]">
-              Send a selfie.
-              <br />
-              <em>Get your perfect shade.</em>
-            </h2>
-            <p className="max-w-xl font-light leading-relaxed text-muted">
-              Not sure which nude is your nude? Message us on WhatsApp with a photo in natural light and a real person replies with shade picks.
-            </p>
-          </Reveal>
-          <Magnetic>
-            <a
-              href={`https://wa.me/${WHATSAPP}?text=${encodeURIComponent('Hi Steph, can you help me pick a lip shade? 💄')}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="btn btn-solid min-h-14 w-full px-8 sm:w-auto"
-            >
-              <MessageCircle size={18} strokeWidth={1.5} /> Chat on WhatsApp
-            </a>
-          </Magnetic>
-        </div>
-      </section>
-
       {/* Promises */}
       <section className="container-lux py-14 md:py-20">
         <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
@@ -258,7 +228,7 @@ export default async function Home() {
             { t: 'Same-day in Nairobi', b: `Order by ${cutoff} and it’s on your lips tonight. Pick Up Mtaani and courier countrywide.` },
             { t: 'Pay your way', b: 'An M-Pesa prompt on your phone, or Visa and Mastercard. No paybill numbers to type.' },
             { t: '100% authentic', b: 'Imported from authorised sellers, sealed, and stored away from heat.' },
-            { t: 'Shade help first', b: 'All sales are final, with no returns or exchanges, so take the Lip Match quiz or WhatsApp us a selfie before you order.' },
+            { t: 'Shade help first', b: 'All sales are final, with no returns or exchanges, so take the Lip Match quiz or ask Steph on WhatsApp before you order.' },
           ].map((x, i) => (
             <Reveal key={x.t} delay={i * 0.08} className="flex flex-col gap-2">
               <span className="font-display text-xl">{x.t}</span>

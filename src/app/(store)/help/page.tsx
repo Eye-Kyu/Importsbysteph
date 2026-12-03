@@ -32,11 +32,11 @@ export default async function Help() {
       t: 'All sales are final',
       b: (
         <p>
-          We don’t accept returns or exchanges. Lip products can’t be resold once they leave us, for hygiene, so every sale is final. Not sure of a shade? Take the Lip Match quiz, check the swatches on each product page, or WhatsApp Steph a selfie in natural light before you order. If anything arrives damaged, send us a photo the same day and we’ll replace it.
+          We don’t accept returns or exchanges. Lip products can’t be resold once they leave us, for hygiene, so every sale is final. Not sure of a shade? Take the Lip Match quiz, or check the swatches on each product page before you order. Still unsure? Ask Steph on WhatsApp. If anything arrives damaged, send us a photo the same day and we’ll replace it.
         </p>
       ),
     },
-    { id: 'shades', t: 'Finding your shade', b: <p>Every product page has a shade guide, and the Lip Match quiz matches you in 60 seconds. Still torn? Send Steph a selfie in natural light on WhatsApp and she’ll pick for you.</p> },
+    { id: 'shades', t: 'Finding your shade', b: <p>Every product page has a shade guide, and the Lip Match quiz matches you in 60 seconds. Still torn? Message Steph on WhatsApp and she’ll help you choose.</p> },
     { id: 'authenticity', t: '100% authentic', b: <p>Everything we sell is imported from authorised sellers, sealed, and stored away from heat and sunlight. We never sell testers or decants.</p> },
   ]
   return (
