@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation'
 import { and, eq, inArray, notInArray } from 'drizzle-orm'
 import bcrypt from 'bcryptjs'
 import { mkdir, writeFile } from 'node:fs/promises'
+import { cloudinaryConfig, uploadToCloudinary } from '@/lib/cloudinary'
 import path from 'node:path'
 import { db, schema } from '@/db'
 import { createSession, destroySession, requireAdmin } from '@/lib/auth'
@@ -66,6 +67,16 @@ export async function uploadFile(f: FormData): Promise<{ url?: string; error?: s
   const ext = OK_TYPES[file.type]
   if (!ext) return { error: 'Use a JPG, PNG, WebP, AVIF or MP4 file.' }
   if (file.size > 8 * 1024 * 1024) return { error: 'Keep files under 8 MB.' }
+  // On Vercel the disk doesn't persist, so files go to Cloudinary when it's configured.
+  if (cloudinaryConfig()) {
+    try {
+      return { url: await uploadToCloudinary(file) }
+    } catch (e) {
+      console.error('Cloudinary upload failed', e)
+      return { error: 'The upload didn’t go through. Please try again.' }
+    }
+  }
+  if (process.env.VERCEL) return { error: 'Photo uploads need Cloudinary on Vercel. Add CLOUDINARY_URL, or paste an image URL instead.' }
   await mkdir(UPLOAD_DIR, { recursive: true })
   const name = `${crypto.randomUUID()}.${ext}`
   await writeFile(path.join(UPLOAD_DIR, name), Buffer.from(await file.arrayBuffer()))

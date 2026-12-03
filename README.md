@@ -76,7 +76,10 @@ Customers can pay by Visa or Mastercard through Paystack, in KES. See `src/lib/c
 - **A VPS or Railway/Render (recommended):** run `npm run build`, then `npm start`.
   - Photos uploaded in the admin are saved to `./uploads`, or to `UPLOAD_DIR` if you set it. They are served from `/media/...`.
   - Keep that folder on a persistent disk.
-- **Vercel or another serverless host:** the filesystem there is temporary, so uploads won't persist. Paste image URLs from Supabase Storage, Cloudinary or similar into the admin image fields instead. Every image field also accepts a URL.
+- **Vercel (the chosen host):** the database is Neon (Studio-Mizani org, project `imports-by-steph`, Frankfurt) and admin uploads go to Cloudinary.
+  - In Vercel › Project › Settings › Environment Variables, add everything in `.env.example`. Use the pooled Neon URL for `DATABASE_URL` and the direct one for `DATABASE_URL_UNPOOLED`, and add `CLOUDINARY_URL`.
+  - `vercel-build` runs `drizzle-kit push`, seeds only an empty database, then builds.
+  - Without `CLOUDINARY_URL` on Vercel, the admin refuses uploads, because they would vanish on the next deploy. You can still paste image URLs.
 - If you update the schema later, run `npm run db:push` against the production database, or use `db:generate` and `db:migrate` for versioned migrations.
 
 ---
