@@ -4,7 +4,7 @@ import { Heart, MessageCircle, PackageCheck, ShieldCheck, Clock, X } from 'lucid
 import { useEffect, useMemo, useRef, useState } from 'react'
 import clsx from 'clsx'
 import { SameDayCutoff } from '@/components/ui/Countdown'
-import { flyToBag } from '@/components/ui/fly'
+import { flyToBag, flyToWishlist } from '@/components/ui/fly'
 import { ksh } from '@/lib/format'
 import { familyOf } from '@/lib/shade'
 import { useCart } from '@/store/cart'
@@ -247,7 +247,10 @@ export function BuyBox({
         </button>
         <motion.button
           whileTap={{ scale: 0.85 }}
-          onClick={() => toggleWish(p.id)}
+          onClick={(e) => {
+            if (!wished) flyToWishlist(e.currentTarget, p.image)
+            toggleWish(p.id)
+          }}
           aria-label={wished ? 'Remove from wishlist' : 'Save to wishlist'}
           aria-pressed={wished}
           className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full border border-ink"

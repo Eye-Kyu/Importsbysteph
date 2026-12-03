@@ -19,7 +19,7 @@ export function ProductGallery({ images, name, swatchNote, category }: { images:
   const track = useRef<HTMLDivElement>(null)
 
   return (
-    <div className="relative">
+    <div className="relative" data-fly-main>
       {/* Phone: swipe track */}
       <div
         ref={track}

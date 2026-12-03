@@ -53,7 +53,21 @@ npm run dev                   # http://localhost:3000
 - Underpaid callbacks are marked as failed.
 - A customer whose payment fails can resend the prompt to the same or a different number.
 
-Card payments show as "Coming soon". Pesapal or Paystack can be added in `src/app/api/orders/route.ts`.
+### Card payments (Paystack)
+
+Customers can pay by Visa or Mastercard through Paystack, in KES. See `src/lib/card.ts`.
+
+- **Test mode (default in development):** with `CARD_MOCK="true"` and no key, choosing Card at checkout opens a built-in test page, `/pay/test/<order>`. There you can approve the payment or simulate a declined card. Test mode is switched off in production builds.
+- **Going live:**
+  1. Create a Paystack account for Kenya.
+  2. Set `PAYSTACK_SECRET_KEY` (an `sk_test_…` key first, then `sk_live_…`).
+  3. In Paystack › Settings › API Keys & Webhooks, add the webhook URL `https://<your-domain>/api/paystack/webhook`.
+- **How it works:**
+  - The order is created as *pending* and the customer pays on Paystack's own page, so the shop never sees the card number.
+  - Afterwards the customer returns to `/order/<id>`. The order becomes **PAID** when the server verifies the payment with Paystack, either on that page or when the signed webhook arrives, whichever comes first.
+  - The amount Paystack received must match the order total.
+  - If a card is declined, the customer can try again from the order page.
+- **No key, `CARD_MOCK` off:** Card shows as "Coming soon".
 
 ---
 

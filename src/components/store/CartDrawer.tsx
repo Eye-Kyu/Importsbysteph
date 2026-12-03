@@ -112,7 +112,7 @@ export function CartDrawer() {
                   </div>
                   <p className="text-xs text-muted">Delivery calculated at checkout · Complimentary gift wrap</p>
                   <Link href="/checkout" onClick={() => setOpen(false)} className="btn btn-solid w-full">
-                    Checkout — Pay with M-Pesa
+                    Checkout · M-Pesa or card
                   </Link>
                 </div>
               </>

@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { useRef, useState } from 'react'
 import clsx from 'clsx'
 import { Media } from '@/components/ui/Media'
-import { flyToBag } from '@/components/ui/fly'
+import { flyToBag, flyToWishlist } from '@/components/ui/fly'
 import { ksh } from '@/lib/format'
 import type { CardProduct } from '@/lib/queries'
 import { useCart } from '@/store/cart'
@@ -57,7 +57,7 @@ export function ProductCard({
   }
 
   return (
-    <article className={clsx('group zoom-host flex flex-col gap-3 md:gap-4', className)} onMouseLeave={() => setPicking(false)}>
+    <article data-fly-root className={clsx('group zoom-host flex flex-col gap-3 md:gap-4', className)} onMouseLeave={() => setPicking(false)}>
       <div className="relative">
         <Link href={`/product/${p.slug}`} data-cursor="View" className="block" aria-label={p.name}>
           <Media
@@ -86,7 +86,10 @@ export function ProductCard({
 
         <motion.button
           whileTap={{ scale: 0.8 }}
-          onClick={() => toggleWish(p.id)}
+          onClick={(e) => {
+            if (!wished) flyToWishlist(e.currentTarget, p.image)
+            toggleWish(p.id)
+          }}
           aria-label={wished ? `Remove ${p.name} from wishlist` : `Save ${p.name} to wishlist`}
           aria-pressed={wished}
           className="absolute right-2 top-2 flex h-11 w-11 items-center justify-center rounded-full text-ink"

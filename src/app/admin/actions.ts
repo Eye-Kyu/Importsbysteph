@@ -314,6 +314,7 @@ export async function saveSettings(_: ActionState, f: FormData): Promise<ActionS
     boutiqueAddress: str(f, 'boutiqueAddress'),
     openingHours: str(f, 'openingHours'),
     instagram: str(f, 'instagram').replace(/^@/, ''),
+    tiktok: str(f, 'tiktok').replace(/^@/, ''),
   }
   for (const [key, value] of Object.entries(values)) {
     await db.insert(s.settings).values({ key, value }).onConflictDoUpdate({ target: s.settings.key, set: { value } })

@@ -3,10 +3,11 @@ import { AnimatePresence, motion, useMotionValueEvent, useScroll } from 'motion/
 import { Heart, Menu, Search, ShoppingBag, X } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import clsx from 'clsx'
 import { Logo } from '@/components/ui/Logo'
 import { ThemeToggle } from '@/components/ui/ThemeToggle'
+import { SocialRow, type SocialLinks } from '@/components/ui/Social'
 import { cartCount, useCart } from '@/store/cart'
 import { useWishlist } from '@/store/wishlist'
 
@@ -20,11 +21,14 @@ const NAV = [
   { href: '/lip-match', label: 'Lip Match' },
 ]
 
-export function Header({ announcement }: { announcement: string }) {
+/** Logo scale once the page is scrolled and it has docked top-left. */
+const DOCKED = 0.74
+const SPRING = { type: 'spring', stiffness: 260, damping: 34, mass: 0.9 } as const
+
+export function Header({ announcement, socials }: { announcement: string; socials: SocialLinks }) {
   const pathname = usePathname()
   const [menu, setMenu] = useState(false)
   const [search, setSearch] = useState(false)
-  const [hidden, setHidden] = useState(false)
   const [scrolled, setScrolled] = useState(false)
   const { scrollY } = useScroll()
   const items = useCart((s) => s.items)
@@ -33,6 +37,27 @@ export function Header({ announcement }: { announcement: string }) {
   const wishCount = useWishlist((s) => s.ids.length)
   const [mounted, setMounted] = useState(false)
   const bagRef = useRef<HTMLSpanElement>(null)
+  const trackRef = useRef<HTMLDivElement>(null)
+  const logoRef = useRef<HTMLDivElement>(null)
+  const scrolledRef = useRef(false)
+  // How far the centred logo travels to dock at the left edge, and how much room it then takes.
+  const [dock, setDock] = useState({ x: 0, w: 0 })
+
+  // Measure once and on resize only (never per scroll frame).
+  useLayoutEffect(() => {
+    const bar = trackRef.current
+    const logo = logoRef.current
+    if (!bar || !logo) return
+    const measure = () => {
+      const lw = logo.offsetWidth
+      setDock({ x: -(bar.clientWidth - lw) / 2, w: lw * DOCKED })
+    }
+    measure()
+    const ro = new ResizeObserver(measure)
+    ro.observe(bar)
+    ro.observe(logo)
+    return () => ro.disconnect()
+  }, [])
 
   useEffect(() => setMounted(true), [])
   useEffect(() => setMenu(false), [pathname])
@@ -49,10 +74,13 @@ export function Header({ announcement }: { announcement: string }) {
     el.classList.add('bag-bump')
   }, [pulse])
 
+  // Re-render only when crossing the threshold, with hysteresis so it never flickers.
   useMotionValueEvent(scrollY, 'change', (y) => {
-    const prev = scrollY.getPrevious() ?? 0
-    setScrolled(y > 40)
-    setHidden(y > 240 && y > prev && !menu)
+    const next = scrolledRef.current ? y > 30 : y > 90
+    if (next !== scrolledRef.current) {
+      scrolledRef.current = next
+      setScrolled(next)
+    }
   })
 
   const count = mounted ? cartCount(items) : 0
@@ -62,17 +90,35 @@ export function Header({ announcement }: { announcement: string }) {
       <div className="bg-band px-4 py-2.5 text-center text-[10px] uppercase tracking-[0.18em] text-band-ink md:text-[11px]">
         {announcement}
       </div>
-      <motion.header
-        animate={{ y: hidden ? '-100%' : '0%' }}
-        transition={{ duration: 0.45, ease: [0.2, 0.7, 0.2, 1] }}
+      <header
         className={clsx(
           'sticky top-0 z-50 border-b transition-[background-color,border-color,backdrop-filter] duration-500',
           scrolled ? 'border-line bg-bg/85 backdrop-blur-xl' : 'border-transparent bg-bg',
         )}
       >
-        <div className="container-lux grid h-16 grid-cols-[1fr_auto_1fr] items-center gap-4 md:h-20">
-          {/* Left: desktop nav, or menu button below lg */}
-          <nav aria-label="Main" className="hidden items-center gap-5 text-[11.5px] uppercase tracking-[0.12em] xl:flex">
+        <div className="container-lux relative flex h-16 items-center justify-between gap-4 md:h-20">
+          {/* The logo is always on screen: centred at the top of the page, then it glides to the
+              top-left and shrinks as you scroll. Only transform is animated, so it stays smooth. */}
+          <div ref={trackRef} className="pointer-events-none absolute inset-y-0 inset-x-5 flex items-center justify-center md:inset-x-8 lg:inset-x-10">
+            <motion.div
+              ref={logoRef}
+              className="pointer-events-auto origin-left will-change-transform"
+              initial={false}
+              animate={scrolled ? { x: dock.x, scale: DOCKED } : { x: 0, scale: 1 }}
+              transition={SPRING}
+            >
+              <Logo />
+            </motion.div>
+          </div>
+
+          {/* Left: desktop nav, or menu button below xl. Slides right to make room for the docked logo. */}
+          <motion.nav
+            aria-label="Main"
+            initial={false}
+            animate={{ x: scrolled ? dock.w + 24 : 0 }}
+            transition={SPRING}
+            className="relative hidden items-center gap-5 text-[11.5px] uppercase tracking-[0.12em] xl:flex"
+          >
             {NAV.filter((n) => n.href !== '/lip-match').map((n) => (
               <Link
                 key={n.href}
@@ -83,29 +129,45 @@ export function Header({ announcement }: { announcement: string }) {
                 {n.label}
               </Link>
             ))}
-          </nav>
-          <div className="flex items-center gap-1 xl:hidden">
+          </motion.nav>
+          <motion.div initial={false} animate={{ x: scrolled ? dock.w + 8 : 0 }} transition={SPRING} className="relative flex items-center gap-1 xl:hidden">
             <button onClick={() => setMenu(true)} aria-label="Open menu" aria-expanded={menu} className="-ml-2 flex h-11 w-11 items-center justify-center">
               <Menu size={22} strokeWidth={1.3} />
             </button>
             <button onClick={() => setSearch(true)} aria-label="Search" className="flex h-11 w-11 items-center justify-center md:hidden">
               <Search size={20} strokeWidth={1.3} />
             </button>
-          </div>
+          </motion.div>
 
-          <Logo />
-
-          <div className="flex items-center justify-end gap-0.5 md:gap-1">
+          <div className="relative flex items-center justify-end gap-0.5 md:gap-1">
             <Link href="/lip-match" className="mr-2 hidden h-10 items-center rounded-full bg-accent px-4 text-[11px] uppercase tracking-[0.14em] text-accent-ink transition-transform hover:-translate-y-0.5 xl:flex">
               Find your lip match
             </Link>
-            <ThemeToggle />
+            {/* On phones the theme switch lives in the menu, so the centred logo has room. */}
+            <div className="hidden sm:block">
+              <ThemeToggle />
+            </div>
             <button onClick={() => setSearch(true)} aria-label="Search" className="hidden h-11 w-11 items-center justify-center md:flex">
               <Search size={20} strokeWidth={1.3} />
             </button>
-            <Link href="/wishlist" aria-label={`Wishlist (${mounted ? wishCount : 0})`} className="relative hidden h-11 w-11 items-center justify-center sm:flex">
-              <Heart size={20} strokeWidth={1.3} />
-              {mounted && wishCount > 0 && <span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-accent" />}
+            <Link href="/wishlist" aria-label={`Wishlist (${mounted ? wishCount : 0})`} className="relative flex h-11 w-11 items-center justify-center">
+              <span data-wish-target className="inline-flex">
+                <Heart size={20} strokeWidth={1.3} className={clsx('transition-colors', mounted && wishCount > 0 && 'fill-accent stroke-accent-text')} />
+              </span>
+              <AnimatePresence>
+                {mounted && wishCount > 0 && (
+                  <motion.span
+                    key={wishCount}
+                    initial={{ scale: 0 }}
+                    animate={{ scale: 1 }}
+                    exit={{ scale: 0 }}
+                    transition={{ type: 'spring', stiffness: 600, damping: 18 }}
+                    className="absolute right-1 top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-ink px-1 text-[9px] font-semibold tabular-nums text-bg"
+                  >
+                    {wishCount}
+                  </motion.span>
+                )}
+              </AnimatePresence>
             </Link>
             <button
               onClick={() => setOpen(true)}
@@ -129,7 +191,7 @@ export function Header({ announcement }: { announcement: string }) {
             </button>
           </div>
         </div>
-      </motion.header>
+      </header>
 
       {/* Mobile / tablet menu */}
       <AnimatePresence>
@@ -149,7 +211,7 @@ export function Header({ announcement }: { announcement: string }) {
                 <X size={22} strokeWidth={1.3} />
               </button>
               <Logo compact />
-              <span className="w-11" />
+              <ThemeToggle />
             </div>
             <nav className="container-lux flex flex-1 flex-col justify-center gap-2 pb-10" aria-label="Mobile">
               {[...NAV, { href: '/wishlist', label: 'Wishlist' }].map((n, i) => (
@@ -171,7 +233,7 @@ export function Header({ announcement }: { announcement: string }) {
               className="container-lux flex flex-wrap items-center justify-between gap-4 border-t border-line py-6 text-xs uppercase tracking-[0.16em] text-muted"
             >
               <span>Same-day in Nairobi</span>
-              <span>Pay with M-Pesa</span>
+              <SocialRow links={socials} size="sm" className="text-ink" />
             </motion.div>
           </motion.div>
         )}

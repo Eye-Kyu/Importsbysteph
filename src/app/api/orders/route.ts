@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { db, schema } from '@/db'
 import { normalizePhone } from '@/lib/format'
 import { mpesaMock, stkPush } from '@/lib/mpesa'
+import { cardMode, startCardPayment } from '@/lib/card'
 import { rateLimit } from '@/lib/rate-limit'
 import { getSettings } from '@/lib/settings'
 
@@ -29,7 +30,7 @@ export async function POST(req: Request) {
   const b = parsed.data
 
   const phone = normalizePhone(b.phone)
-  if (!phone) return NextResponse.json({ error: 'Enter a Safaricom number like 0712 345 678.', field: 'phone' }, { status: 400 })
+  if (!phone) return NextResponse.json({ error: 'Enter a Kenyan mobile number like 0712 345 678.', field: 'phone' }, { status: 400 })
 
   const settings = await getSettings()
   const delivery = settings.delivery.find((d) => d.id === b.delivery)
@@ -38,7 +39,8 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'Add a delivery address.', field: 'address' }, { status: 400 })
   }
   if (b.payment === 'CARD') {
-    return NextResponse.json({ error: 'Card payments are coming soon — please pay with M-Pesa.' }, { status: 400 })
+    if (cardMode() === 'off') return NextResponse.json({ error: 'Card payments are coming soon. Please pay with M-Pesa.' }, { status: 400 })
+    if (!b.email) return NextResponse.json({ error: 'Add your email. Your card receipt is sent there.', field: 'email' }, { status: 400 })
   }
 
   // Prices and stock always come from the database, never the browser.
@@ -73,12 +75,23 @@ export async function POST(req: Request) {
         total,
         giftWrap: b.giftWrap,
         giftNote: b.giftNote || null,
-        paymentMethod: 'MPESA',
+        paymentMethod: b.payment,
       })
       .returning()
     await tx.insert(schema.orderItems).values(lines.map((l) => ({ ...l, orderId: o.id })))
     return o
   })
+
+  if (b.payment === 'CARD') {
+    try {
+      const redirect = await startCardPayment({ id: order.id, number: order.number, email: b.email!, total })
+      return NextResponse.json({ id: order.id, number: order.number, total, redirect })
+    } catch (e) {
+      console.error('Card payment start failed', e)
+      await db.update(schema.orders).set({ status: 'FAILED', mpesaResultDesc: String((e as Error).message) }).where(eq(schema.orders.id, order.id))
+      return NextResponse.json({ error: 'We couldn’t open the card payment page just now. Please try again, or pay with M-Pesa.' }, { status: 502 })
+    }
+  }
 
   try {
     const stk = await stkPush({ phone, amount: total, reference: `IBS${order.number}`, description: 'Imports by Steph' })

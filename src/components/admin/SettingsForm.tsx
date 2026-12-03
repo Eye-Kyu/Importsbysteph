@@ -58,6 +58,7 @@ export function SettingsForm({ s }: { s: StoreSettings }) {
           <Field label="Pick-up point address"><input name="boutiqueAddress" defaultValue={s.boutiqueAddress} className="field" /></Field>
           <Field label="Opening hours"><input name="openingHours" defaultValue={s.openingHours} className="field" /></Field>
           <Field label="Instagram handle"><input name="instagram" defaultValue={s.instagram} className="field" /></Field>
+          <Field label="TikTok handle"><input name="tiktok" defaultValue={s.tiktok} className="field" /></Field>
         </section>
         <div className="flex justify-end"><SubmitButton>Save settings</SubmitButton></div>
       </form>

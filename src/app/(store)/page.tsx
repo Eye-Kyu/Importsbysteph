@@ -61,7 +61,7 @@ export default async function Home() {
       <div className="overflow-hidden border-y border-line bg-accent py-3 text-accent-ink" aria-hidden="true">
         <div className="flex w-max animate-[marquee_28s_linear_infinite] gap-10 whitespace-nowrap text-[12px] font-medium uppercase tracking-[0.2em]">
           {Array.from({ length: 2 }).flatMap((_, k) =>
-            ['100% authentic imports', 'Same-day in Nairobi', 'Pay with M-Pesa', 'Swatched on every skin tone', 'Liner + gloss combos', 'Pick Up Mtaani countrywide'].map((t) => (
+            ['100% authentic imports', 'Same-day in Nairobi', 'M-Pesa or card', 'Swatched on every skin tone', 'Liner + gloss combos', 'Pick Up Mtaani countrywide'].map((t) => (
               <span key={`${k}${t}`} className="flex items-center gap-10">
                 {t} <Sparkles size={14} />
               </span>
@@ -256,7 +256,7 @@ export default async function Home() {
         <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
           {[
             { t: 'Same-day in Nairobi', b: `Order by ${cutoff} and it’s on your lips tonight. Pick Up Mtaani and courier countrywide.` },
-            { t: 'Pay with M-Pesa', b: 'One prompt on your phone at checkout. No paybill numbers to type.' },
+            { t: 'Pay your way', b: 'An M-Pesa prompt on your phone, or Visa and Mastercard. No paybill numbers to type.' },
             { t: '100% authentic', b: 'Imported from authorised sellers, sealed, and stored away from heat.' },
             { t: 'Shade help first', b: 'All sales are final, with no returns or exchanges, so take the Lip Match quiz or WhatsApp us a selfie before you order.' },
           ].map((x, i) => (

@@ -83,7 +83,7 @@ export default async function OrderDetail({ params }: { params: Promise<{ id: st
             </p>
             <p className="text-muted">{o.address}</p>
             <p className="text-xs text-muted">
-              M-Pesa: {o.mpesaReceipt ?? '—'} {o.mpesaResultDesc && `· ${o.mpesaResultDesc}`}
+              {o.paymentMethod === 'CARD' ? 'Card' : 'M-Pesa'}: {o.mpesaReceipt ?? o.paymentReference ?? '—'} {o.mpesaResultDesc && `· ${o.mpesaResultDesc}`}
             </p>
             <a
               href={`https://wa.me/${o.phone}?text=${encodeURIComponent(step ? step.msg(first, o.number) : `Hi ${first}, this is Imports by Steph about order #${o.number}.`)}`}

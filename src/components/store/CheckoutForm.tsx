@@ -11,7 +11,7 @@ import { cartSubtotal, useCart } from '@/store/cart'
 
 type Stage = { kind: 'form' } | { kind: 'waiting'; id: string; number: number } | { kind: 'failed'; id: string; message: string }
 
-export function CheckoutForm({ delivery, cutoffHour }: { delivery: DeliveryOption[]; cutoffHour: number }) {
+export function CheckoutForm({ delivery, cutoffHour, card }: { delivery: DeliveryOption[]; cutoffHour: number; card: 'live' | 'mock' | 'off' }) {
   const router = useRouter()
   const { items, clear } = useCart()
   const [mounted, setMounted] = useState(false)
@@ -34,6 +34,7 @@ export function CheckoutForm({ delivery, cutoffHour }: { delivery: DeliveryOptio
       const saved = JSON.parse(localStorage.getItem('ibs-checkout') || '{}')
       if (saved.name) setName(saved.name)
       if (saved.phone) setPhone(saved.phone)
+      if (saved.email) setEmail(saved.email)
       if (saved.address) setAddress(saved.address)
     } catch {}
   }, [])
@@ -42,11 +43,14 @@ export function CheckoutForm({ delivery, cutoffHour }: { delivery: DeliveryOptio
   const subtotal = cartSubtotal(items)
   const total = subtotal + (d?.fee ?? 0)
   const phoneOk = !!normalizePhone(phone)
+  const isCard = pay === 'CARD'
+  const emailOk = /^[^s@]+@[^s@]+.[^s@]+$/.test(email.trim())
 
   function validate() {
     const e: Record<string, string> = {}
     if (name.trim().length < 2) e.name = 'Your name, please'
-    if (!phoneOk) e.phone = 'A Safaricom number like 0712 345 678'
+    if (!phoneOk) e.phone = isCard ? 'A mobile number like 0712 345 678' : 'A Safaricom number like 0712 345 678'
+    if (isCard && !emailOk) e.email = 'Your email, for the card receipt'
     if (method !== 'pickup' && address.trim().length < 4) e.address = 'Where should we deliver?'
     setErrors(e)
     return Object.keys(e).length === 0
@@ -57,7 +61,7 @@ export function CheckoutForm({ delivery, cutoffHour }: { delivery: DeliveryOptio
     if (!validate()) return
     setBusy(true)
     try {
-      localStorage.setItem('ibs-checkout', JSON.stringify({ name, phone, address }))
+      localStorage.setItem('ibs-checkout', JSON.stringify({ name, phone, email, address }))
     } catch {}
     const r = await fetch('/api/orders', {
       method: 'POST',
@@ -75,11 +79,18 @@ export function CheckoutForm({ delivery, cutoffHour }: { delivery: DeliveryOptio
       }),
     })
     const j = await r.json()
-    setBusy(false)
     if (!r.ok) {
+      setBusy(false)
       setErrors({ form: j.error ?? 'Something went wrong.', ...(j.field ? { [j.field]: j.error } : {}) })
       return
     }
+    // Card: off to the secure card page (Paystack, or the test page in test mode). The bag
+    // is emptied on the order page once the payment is confirmed.
+    if (j.redirect) {
+      window.location.assign(j.redirect)
+      return
+    }
+    setBusy(false)
     setStage({ kind: 'waiting', id: j.id, number: j.number })
   }
 
@@ -217,7 +228,7 @@ export function CheckoutForm({ delivery, cutoffHour }: { delivery: DeliveryOptio
               <Field id="name" label="Full name" error={errors.name}>
                 <input id="name" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} className="field" aria-invalid={!!errors.name} />
               </Field>
-              <Field id="phone" label="M-Pesa phone number" error={errors.phone}>
+              <Field id="phone" label={isCard ? 'Phone number (for delivery)' : 'M-Pesa phone number'} error={errors.phone}>
                 <div className="relative">
                   <input
                     id="phone"
@@ -239,8 +250,8 @@ export function CheckoutForm({ delivery, cutoffHour }: { delivery: DeliveryOptio
                 </div>
               </Field>
             </div>
-            <Field id="email" label="Email (optional, for your receipt)">
-              <input id="email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} className="field" />
+            <Field id="email" label={isCard ? 'Email (for your card receipt)' : 'Email (optional, for your receipt)'} error={errors.email}>
+              <input id="email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} className="field" aria-invalid={!!errors.email} />
             </Field>
             <p className="text-[13px] text-muted">No account needed.</p>
           </fieldset>
@@ -304,16 +315,16 @@ export function CheckoutForm({ delivery, cutoffHour }: { delivery: DeliveryOptio
               {(
                 [
                   ['MPESA', 'M-Pesa', 'Prompt on your phone', Smartphone],
-                  ['CARD', 'Card', 'Coming soon', CreditCard],
+                  ['CARD', 'Card', card === 'off' ? 'Coming soon' : card === 'mock' ? 'Visa · Mastercard (test)' : 'Visa · Mastercard', CreditCard],
                 ] as const
               ).map(([k, t, sub, Icon]) => (
                 <button
                   key={k}
                   type="button"
-                  disabled={k === 'CARD'}
+                  disabled={k === 'CARD' && card === 'off'}
                   onClick={() => setPay(k)}
                   aria-pressed={pay === k}
-                  className={clsx('flex min-h-20 flex-col items-center justify-center gap-1 border transition-colors', pay === k ? 'border-ink bg-card' : 'border-line', k === 'CARD' && 'opacity-50')}
+                  className={clsx('flex min-h-20 flex-col items-center justify-center gap-1 border transition-colors', pay === k ? 'border-ink bg-card' : 'border-line hover:border-ink/40', k === 'CARD' && card === 'off' && 'opacity-50')}
                 >
                   <Icon size={18} strokeWidth={1.4} />
                   <span className="text-[15px]">{t}</span>
@@ -321,9 +332,27 @@ export function CheckoutForm({ delivery, cutoffHour }: { delivery: DeliveryOptio
                 </button>
               ))}
             </div>
-            <p className="text-[13px] leading-relaxed text-muted">
-              You’ll get a prompt on <strong className="font-medium text-ink">{phoneOk ? phone : 'your phone'}</strong>. Enter your M-Pesa PIN and you’re done — no paybill numbers to type.
-            </p>
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.p
+                key={pay}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.25 }}
+                className="text-[13px] leading-relaxed text-muted"
+              >
+                {isCard ? (
+                  <>
+                    <Lock size={12} className="mr-1 inline -translate-y-px" />
+                    You’ll pay on a secure card page{card === 'live' ? ' run by Paystack' : ''}, then come straight back here. We never see or store your card number.
+                  </>
+                ) : (
+                  <>
+                    You’ll get a prompt on <strong className="font-medium text-ink">{phoneOk ? phone : 'your phone'}</strong>. Enter your M-Pesa PIN and you’re done — no paybill numbers to type.
+                  </>
+                )}
+              </motion.p>
+            </AnimatePresence>
           </fieldset>
 
           {errors.form && (
@@ -333,7 +362,7 @@ export function CheckoutForm({ delivery, cutoffHour }: { delivery: DeliveryOptio
           )}
 
           <button disabled={busy} className="btn btn-solid min-h-16 w-full text-[13px]">
-            {busy ? <Spinner /> : `Pay ${ksh(total)} with M-Pesa`}
+            {busy ? <Spinner /> : isCard ? `Pay ${ksh(total)} by card` : `Pay ${ksh(total)} with M-Pesa`}
           </button>
           <p className="-mt-6 text-center text-xs text-muted">100% authentic imports · All sales are final</p>
         </form>

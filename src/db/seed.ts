@@ -414,10 +414,11 @@ async function main() {
     delivery: DEFAULT_DELIVERY,
     sameDayCutoffHour: 14,
     lowStockThreshold: 3,
-    announcement: 'Same-day delivery in Nairobi · Pay with M-Pesa · 100% authentic imports',
+    announcement: 'Same-day delivery in Nairobi · M-Pesa or card · 100% authentic imports',
     boutiqueAddress: '[Pick-up point address], Nairobi',
     openingHours: '[Opening hours]',
     instagram: 'importsbysteph',
+    tiktok: 'importsbysteph',
   }
   for (const [key, value] of Object.entries(store)) {
     await db.insert(s.settings).values({ key, value }).onConflictDoUpdate({ target: s.settings.key, set: { value } })

@@ -13,16 +13,18 @@ export type StoreSettings = {
   boutiqueAddress: string
   openingHours: string
   instagram: string
+  tiktok: string
 }
 
 export const DEFAULT_SETTINGS: StoreSettings = {
   delivery: DEFAULT_DELIVERY,
   sameDayCutoffHour: 14,
   lowStockThreshold: 3,
-  announcement: 'Same-day delivery in Nairobi · Pay with M-Pesa · 100% authentic imports',
+  announcement: 'Same-day delivery in Nairobi · M-Pesa or card · 100% authentic imports',
   boutiqueAddress: 'Nairobi, Kenya',
   openingHours: '',
   instagram: 'importsbysteph',
+  tiktok: 'importsbysteph',
 }
 
 export async function getSettings(): Promise<StoreSettings> {

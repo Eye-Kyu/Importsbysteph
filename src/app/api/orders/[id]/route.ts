@@ -4,6 +4,7 @@ import { db, schema } from '@/db'
 import { mpesaMock, stkQuery } from '@/lib/mpesa'
 import { markOrderFailed, markOrderPaid } from '@/lib/orders'
 import { normalizePhone } from '@/lib/format'
+import { startCardPayment, syncCardOrder } from '@/lib/card'
 
 export const dynamic = 'force-dynamic'
 
@@ -13,7 +14,10 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
   let o = await db.query.orders.findFirst({ where: eq(schema.orders.id, id) })
   if (!o) return NextResponse.json({ error: 'Not found' }, { status: 404 })
 
-  if (o.status === 'PENDING_PAYMENT' && o.mpesaCheckoutRequestId && o.stkSentAt) {
+  if (o.paymentMethod === 'CARD') {
+    await syncCardOrder(o)
+    o = (await db.query.orders.findFirst({ where: eq(schema.orders.id, id) }))!
+  } else if (o.status === 'PENDING_PAYMENT' && o.mpesaCheckoutRequestId && o.stkSentAt) {
     const age = Date.now() - o.stkSentAt.getTime()
     if (mpesaMock()) {
       // Simulated customer: confirms after ~5 seconds
@@ -41,6 +45,17 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const body = await req.json().catch(() => ({}))
   const o = await db.query.orders.findFirst({ where: eq(schema.orders.id, id) })
   if (!o || !['FAILED', 'PENDING_PAYMENT'].includes(o.status)) return NextResponse.json({ error: 'Cannot retry' }, { status: 400 })
+  // Card: open a fresh payment page (each attempt gets a new reference).
+  if (o.paymentMethod === 'CARD') {
+    if (!o.email) return NextResponse.json({ error: 'No email on this order' }, { status: 400 })
+    try {
+      await db.update(schema.orders).set({ status: 'PENDING_PAYMENT' }).where(eq(schema.orders.id, o.id))
+      const redirect = await startCardPayment({ id: o.id, number: o.number, email: o.email, total: o.total })
+      return NextResponse.json({ ok: true, redirect })
+    } catch {
+      return NextResponse.json({ error: 'We couldn’t open the card payment page just now.' }, { status: 502 })
+    }
+  }
   const phone = body.phone ? normalizePhone(String(body.phone)) : o.phone
   if (!phone) return NextResponse.json({ error: 'Invalid phone' }, { status: 400 })
   const { stkPush } = await import('@/lib/mpesa')

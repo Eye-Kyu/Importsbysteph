@@ -1,8 +1,10 @@
 import Link from 'next/link'
 import { Newsletter } from './Newsletter'
 import type { StoreSettings } from '@/lib/settings'
+import { SocialIcon, socialItems } from '@/components/ui/Social'
 
 export function Footer({ settings }: { settings: StoreSettings }) {
+  const socials = socialItems({ ...settings, whatsapp: process.env.NEXT_PUBLIC_WHATSAPP })
   return (
     <footer className="bg-band text-band-ink">
       <div className="container-lux flex flex-col gap-14 pb-28 pt-16 md:pb-10 md:pt-20">
@@ -32,18 +34,26 @@ export function Footer({ settings }: { settings: StoreSettings }) {
               <Link href="/help#authenticity">Authenticity</Link>
             </div>
             <div className="col-span-2 flex flex-col sm:col-span-1">
-              <span className="eyebrow mb-3 opacity-60">Visit us</span>
-              <span>{settings.boutiqueAddress}</span>
-              {settings.openingHours && <span>{settings.openingHours}</span>}
-              <a href={`https://instagram.com/${settings.instagram}`} target="_blank" rel="noopener noreferrer">
-                @{settings.instagram}
-              </a>
+              <span className="eyebrow mb-3 opacity-60">Follow the glam</span>
+              {socials.map((s) => (
+                <a key={s.key} href={s.href} target="_blank" rel="noopener noreferrer" className="group/s flex items-center gap-3 py-0.5">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-band-ink/25 transition-[transform,background-color,color,border-color] duration-300 group-hover/s:-translate-y-0.5 group-hover/s:rotate-[-8deg] group-hover/s:border-accent group-hover/s:bg-accent group-hover/s:text-accent-ink">
+                    <SocialIcon name={s.key} size={15} />
+                  </span>
+                  <span className="link-underline">{s.label}</span>
+                </a>
+              ))}
+              <span className="mt-4 text-xs leading-6 opacity-60">
+                Online store · Delivered across Kenya
+                <br />
+                Pick-up point: {settings.boutiqueAddress}
+                {settings.openingHours && <> · {settings.openingHours}</>}
+              </span>
             </div>
           </div>
         </div>
-        <div className="flex flex-wrap justify-between gap-4 border-t border-band-ink/20 pt-7 text-xs tracking-[0.12em] opacity-70">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-t border-band-ink/20 pt-7 text-xs tracking-[0.12em] opacity-70">
           <span>© {new Date().getFullYear()} Imports by Steph · Glam Shop</span>
-          <span>Pay with M-Pesa</span>
           <a href="https://studiomizani.com" target="_blank" rel="noopener noreferrer" className="link-underline">
             Crafted by Studio Mizani
           </a>

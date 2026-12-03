@@ -184,6 +184,8 @@ export const orders = pgTable(
     mpesaMerchantRequestId: text('mpesa_merchant_request_id'),
     mpesaReceipt: text('mpesa_receipt'),
     mpesaResultDesc: text('mpesa_result_desc'),
+    /** Card payments: the Paystack transaction reference (one per attempt). */
+    paymentReference: text('payment_reference'),
     stkSentAt: timestamp('stk_sent_at', { withTimezone: true }),
     paidAt: timestamp('paid_at', { withTimezone: true }),
     createdAt: createdAt(),
@@ -192,6 +194,7 @@ export const orders = pgTable(
   (t) => [
     uniqueIndex('orders_number_idx').on(t.number),
     uniqueIndex('orders_checkout_idx').on(t.mpesaCheckoutRequestId),
+    uniqueIndex('orders_payment_ref_idx').on(t.paymentReference),
     index('orders_status_idx').on(t.status, t.createdAt),
   ],
 )
