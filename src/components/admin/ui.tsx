@@ -170,7 +170,7 @@ export function ImageField({
 }
 
 /** Several images, reorderable — first one is the cover. */
-export function GalleryField({ name, defaultValue }: { name: string; defaultValue: string[] }) {
+export function GalleryField({ name, defaultValue, hint }: { name: string; defaultValue: string[]; hint?: string }) {
   const [imgs, setImgs] = useState<string[]>(defaultValue)
   const [busy, setBusy] = useState(false)
   const [dragIdx, setDragIdx] = useState<number | null>(null)
@@ -189,7 +189,7 @@ export function GalleryField({ name, defaultValue }: { name: string; defaultValu
   }
   return (
     <div className="flex flex-col gap-2">
-      <span className="text-[13px] text-muted">Photos — drag to reorder. The first is the cover; the second shows on hover.</span>
+      <span className="text-[13px] text-muted">{hint ?? 'Photos — drag to reorder. The first is the cover; the second shows on hover.'}</span>
       <input type="hidden" name={name} value={JSON.stringify(imgs)} />
       <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-5">
         {imgs.map((u, i) => (

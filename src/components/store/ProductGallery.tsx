@@ -62,6 +62,7 @@ function Hero({
 export function ProductGallery({
   productId,
   images,
+  defaultImage = null,
   shadeImages = [],
   name,
   swatchNote,
@@ -69,13 +70,18 @@ export function ProductGallery({
 }: {
   productId: string
   images: string[]
+  /** The photo of the shade the product opens on: the main photo until another shade is picked. */
+  defaultImage?: string | null
   shadeImages?: string[]
   name: string
   swatchNote: string | null
   category: string
 }) {
-  const shots: { src: string | null; label: string }[] = images.length
-    ? images.map((src) => ({ src, label: name }))
+  // Main photo: the default shade's, else another shade's, else the first extra photo. Extra photos follow it.
+  const main = defaultImage ?? shadeImages[0] ?? images[0] ?? null
+  const photos = main ? [main, ...images.filter((u) => u !== main)] : []
+  const shots: { src: string | null; label: string }[] = photos.length
+    ? photos.map((src) => ({ src, label: name }))
     : (PLACEHOLDER[category] ?? PLACEHOLDER.DEFAULT).map((label) => ({ src: null, label }))
   const preview = useShadePreview((s) => (s.productId === productId ? s.image : null))
   const hero = preview ?? shots[0].src

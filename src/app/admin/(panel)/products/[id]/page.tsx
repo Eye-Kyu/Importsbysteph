@@ -5,14 +5,12 @@ import { db, schema } from '@/db'
 import { deleteProduct } from '@/app/admin/actions'
 import { PageHead } from '@/components/admin/AdminShell'
 import { ProductForm } from '@/components/admin/ProductForm'
-import { getBrands, getCategories, getPickItems } from '@/lib/queries'
+import { getBrands, getCategories } from '@/lib/queries'
 
 export default async function EditProduct({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
-  const [product, all, pairs, categories, brands] = await Promise.all([
+  const [product, categories, brands] = await Promise.all([
     db.query.products.findFirst({ where: eq(schema.products.id, id), with: { variants: true } }),
-    getPickItems(),
-    db.select().from(schema.pairings).where(eq(schema.pairings.fromId, id)).orderBy(asc(schema.pairings.sortOrder)),
     getCategories(),
     getBrands(),
   ])
@@ -34,7 +32,7 @@ export default async function EditProduct({ params }: { params: Promise<{ id: st
           </div>
         }
       />
-      <ProductForm product={product} all={all} pairings={pairs.map((p) => p.toId)} categories={categories} brands={brands} />
+      <ProductForm product={product} categories={categories} brands={brands} />
     </>
   )
 }

@@ -1,13 +1,11 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { Reveal } from '@/components/motion/Reveal'
 import { BuyBox } from '@/components/store/BuyBox'
-import { ProductCard } from '@/components/store/ProductCard'
 import { ProductGallery } from '@/components/store/ProductGallery'
 import { LipProfile } from '@/components/store/LipProfile'
+import { defaultShade, mainImage, shadePhotos } from '@/lib/product-images'
 import { getActiveCampaign, getProductBySlug } from '@/lib/queries'
 import { getSettings } from '@/lib/settings'
-import { ksh } from '@/lib/format'
 
 export const dynamic = 'force-dynamic'
 
@@ -19,7 +17,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   return {
     title: p.name,
     description,
-    openGraph: { title: p.name, description, images: p.images.slice(0, 1) },
+    openGraph: { title: p.name, description, images: [mainImage(p)].filter((x): x is string => !!x) },
   }
 }
 
@@ -38,7 +36,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
     '@type': 'Product',
     name: p.name,
     description: p.description,
-    image: p.images,
+    image: [...shadePhotos(p.variants), ...p.images],
     brand: { '@type': 'Brand', name: p.brand?.name ?? 'Imports by Steph' },
     offers: {
       '@type': 'AggregateOffer',
@@ -57,7 +55,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
       </nav>
 
       <section className="container-lux grid gap-8 pb-20 pt-5 md:grid-cols-[1.25fr_1fr] md:gap-10 md:pb-28 md:pt-7 lg:gap-16">
-        <ProductGallery productId={p.id} images={p.images} shadeImages={[...new Set(p.variants.map((v) => v.image).filter((x): x is string => !!x))]} name={p.name} swatchNote={p.swatchNote} category={p.category?.type ?? 'other'} />
+        <ProductGallery productId={p.id} images={p.images} defaultImage={defaultShade(p.variants)?.image ?? null} shadeImages={shadePhotos(p.variants)} name={p.name} swatchNote={p.swatchNote} category={p.category?.type ?? 'other'} />
         <div className="md:sticky md:top-24 md:self-start">
           <BuyBox
             p={{
@@ -71,7 +69,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
               badge: p.badge,
               description: p.description,
               details,
-              image: p.images[0] ?? null,
+              image: mainImage(p),
               swatchNote: p.swatchNote,
               variants: p.variants.map((v) => ({ id: v.id, colour: v.colour, colourHex: v.colourHex, size: v.size, stock: v.stock, price: v.price, image: v.image })),
             }}
@@ -91,31 +89,6 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
           </BuyBox>
         </div>
       </section>
-
-      {p.pairs.length > 0 && (
-        <section className="bg-soft py-16 md:py-24">
-          <div className="container-lux">
-            <div className="mb-8 flex flex-wrap items-end justify-between gap-3 md:mb-10">
-              <h2 className="font-display text-4xl leading-none md:text-5xl">
-                Better <em>together</em>
-              </h2>
-              <span className="text-sm text-muted">Steph’s picks to wear with the {p.name}</span>
-            </div>
-            <div className="rail no-scrollbar -mx-5 flex snap-x gap-4 overflow-x-auto px-5 md:mx-0 md:grid md:grid-cols-3 md:gap-5 md:overflow-visible md:px-0 lg:grid-cols-4 lg:gap-6">
-              {p.pairs.map((x, i) => (
-                <Reveal key={x.id} delay={i * 0.08} className="w-[62%] shrink-0 snap-start xs:w-[45%] md:w-auto">
-                  <ProductCard p={x} showStock={showStock} lowStock={settings.lowStockThreshold} />
-                </Reveal>
-              ))}
-            </div>
-            {p.pairs.length > 1 && (
-              <p className="mt-8 text-sm text-muted">
-                The full lip: {p.name} with {p.pairs.slice(0, 2).map((x) => x.name).join(' and ')} — {ksh(p.price + p.pairs.slice(0, 2).reduce((n, x) => n + x.price, 0))}
-              </p>
-            )}
-          </div>
-        </section>
-      )}
 
       <section className="container-lux grid gap-10 py-16 md:grid-cols-[1fr_2fr] md:py-24 lg:gap-16">
         <div className="flex flex-col gap-4">
