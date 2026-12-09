@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { ShieldCheck, Sparkles } from 'lucide-react'
-import { desc, eq } from 'drizzle-orm'
+import { asc, desc, eq } from 'drizzle-orm'
 import { db, schema } from '@/db'
 import { Reveal } from '@/components/motion/Reveal'
 import { Magnetic } from '@/components/motion/Magnetic'
@@ -15,22 +15,30 @@ import { ksh } from '@/lib/format'
 export const dynamic = 'force-dynamic'
 
 const CATEGORIES = [
-  { href: '/shop/lipstick', name: 'Lipsticks', benefit: 'Bold colour', from: 1200, shot: 'Lipstick bullets in a row, lilac backdrop' },
-  { href: '/shop/lip-gloss', name: 'Gloss', benefit: 'Glass shine', from: 900, shot: 'Gloss wands dripping, macro' },
-  { href: '/shop/lip-liner', name: 'Liners', benefit: 'Define', from: 600, shot: 'Liner pencils fanned out' },
-  { href: '/shop/lip-care', name: 'Lip Care', benefit: 'Nourish', from: 700, shot: 'Scrub, mask and balm on white' },
-  { href: '/shop/bundles', name: 'Bundles', benefit: 'Save more', from: 1400, shot: 'Liner + gloss duo flat-lay' },
+  { href: '/shop/lipstick', cat: 'LIPSTICK', name: 'Lipsticks', benefit: 'Bold colour', from: 1200, shot: 'Lipstick bullets in a row, lilac backdrop' },
+  { href: '/shop/lip-gloss', cat: 'LIP_GLOSS', name: 'Gloss', benefit: 'Glass shine', from: 900, shot: 'Gloss wands dripping, macro' },
+  { href: '/shop/lip-liner', cat: 'LIP_LINER', name: 'Liners', benefit: 'Define', from: 600, shot: 'Liner pencils fanned out' },
+  { href: '/shop/lip-care', cat: 'LIP_CARE', name: 'Lip Care', benefit: 'Nourish', from: 700, shot: 'Scrub, mask and balm on white' },
+  { href: '/shop/bundles', cat: 'BUNDLE', name: 'Bundles', benefit: 'Save more', from: 1400, shot: 'Liner + gloss duo flat-lay' },
 ]
 
 export default async function Home() {
-  const [campaign, settings, newIn, bestsellers, bundles, stories] = await Promise.all([
+  const [campaign, settings, newIn, bestsellers, bundles, stories, covers] = await Promise.all([
     getActiveCampaign(),
     getSettings(),
     getProducts({ sort: 'new', limit: 8 }),
     getProducts({ limit: 8 }),
     getProducts({ category: 'BUNDLE', limit: 3 }),
     getStories(),
+    // Cover photos for the category circles: featured products first.
+    db
+      .select({ category: schema.products.category, images: schema.products.images })
+      .from(schema.products)
+      .where(eq(schema.products.active, true))
+      .orderBy(desc(schema.products.featured), asc(schema.products.sortOrder)),
   ])
+  const coverOf = (cat: string) => covers.find((c) => c.category === cat && c.images.length)?.images[0] ?? null
+  const feature = campaign?.items[0] ?? newIn[0] ?? null
   const reviews = await db.query.reviews.findMany({
     where: eq(schema.reviews.approved, true),
     orderBy: [desc(schema.reviews.createdAt)],
@@ -48,11 +56,11 @@ export default async function Home() {
         eyebrow={campaign?.eyebrow ?? 'New shades just landed'}
         headline={campaign?.headline ?? 'Glossy, juicy, totally you.'}
         subheadline={campaign?.subheadline ?? 'Lipsticks, glosses, liners and lip care — authentic imports, delivered across Nairobi today.'}
-        image={campaign?.heroImage ?? null}
+        image={campaign?.heroImage ?? feature?.image ?? null}
         cta={campaign?.ctaLabel ?? 'Shop all lips'}
         endsAt={campaign?.endsAt.toISOString() ?? null}
         showCountdown={!!campaign?.showCountdown}
-        feature={campaign?.items[0] ?? newIn[0] ?? null}
+        feature={feature}
       />
 
       {/* Marquee of promises */}
@@ -77,7 +85,7 @@ export default async function Home() {
           {CATEGORIES.map((c, i) => (
             <Reveal key={c.name} delay={i * 0.08} className="w-[44%] shrink-0 snap-start xs:w-[36%] md:w-auto">
               <Link href={c.href} className="zoom-host group flex flex-col gap-3" data-cursor="Shop">
-                <Media src={null} alt={c.name} label={c.shot} className="aspect-square rounded-full" sizes="(min-width: 768px) 20vw, 44vw" />
+                <Media src={coverOf(c.cat)} alt={c.name} label={c.shot} className="aspect-square rounded-full" sizes="(min-width: 768px) 20vw, 44vw" />
                 <span className="flex flex-col items-center gap-0.5 text-center">
                   <span className="font-display text-xl md:text-2xl">{c.name}</span>
                   <span className="eyebrow text-accent-text">{c.benefit}</span>

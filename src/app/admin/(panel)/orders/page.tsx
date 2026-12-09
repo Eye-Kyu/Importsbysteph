@@ -30,7 +30,11 @@ export default async function Orders({ searchParams }: { searchParams: Promise<{
   })
   return (
     <>
-      <PageHead title="Orders" sub="Pack, dispatch and mark delivered. Customers get a WhatsApp link from each order." />
+      <PageHead
+        title="Orders"
+        sub="Pack, dispatch and mark delivered. Customers get a WhatsApp link from each order."
+        action={<Link href="/admin/orders/new" className="btn btn-solid">+ In-store sale</Link>}
+      />
       <div className="mb-5 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <nav className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 md:mx-0 md:px-0" aria-label="Filter orders">
           {TABS.map((t) => (
@@ -59,7 +63,10 @@ export default async function Orders({ searchParams }: { searchParams: Promise<{
                   <span className="text-sm text-muted">#{o.number}</span>
                   <span className="flex min-w-0 flex-col">
                     <span className="truncate text-sm">{o.customerName}</span>
-                    <span className="truncate text-xs text-muted">{prettyPhone(o.phone)}</span>
+                    <span className="truncate text-xs text-muted">
+                      {o.channel === 'IN_STORE' && <span className="mr-1.5 bg-soft px-1.5 py-0.5 text-[10px] uppercase tracking-[0.12em] text-ink">In store</span>}
+                      {o.phone ? prettyPhone(o.phone) : null}
+                    </span>
                   </span>
                   <span className="hidden truncate text-xs text-muted md:block">
                     {o.items.map((i) => `${i.name} (${i.colour})`).join(', ')}

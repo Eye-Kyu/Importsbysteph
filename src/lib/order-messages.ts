@@ -12,7 +12,8 @@ export type BriefOrder = {
   total: number
   giftWrap: boolean
   giftNote: string | null
-  paymentMethod: 'MPESA' | 'CARD'
+  paymentMethod: 'MPESA' | 'CARD' | 'CASH'
+  channel?: 'ONLINE' | 'IN_STORE'
   mpesaReceipt: string | null
   items: { name: string; colour: string; size: string; price: number; qty: number }[]
 }
@@ -25,12 +26,14 @@ const isPickup = (o: BriefOrder) => o.deliveryMethod === 'pickup'
 export const itemLine = (i: BriefOrder['items'][number]) => `${i.name} (${i.colour} · ${i.size}) × ${i.qty} — ${ksh(i.price * i.qty)}`
 
 export function methodLine(o: BriefOrder, deliveryTitle?: string) {
+  if (o.channel === 'IN_STORE') return 'Bought in store'
   const title = deliveryTitle ?? o.deliveryMethod
   return isPickup(o) ? `${title} (pick-up)` : `${title} → ${o.address}`
 }
 
 export function paymentLine(o: BriefOrder) {
-  if (o.paymentMethod === 'CARD') return 'Card'
+  if (o.paymentMethod === 'CASH') return 'Cash'
+  if (o.paymentMethod === 'CARD') return o.mpesaReceipt ? `Card ${o.mpesaReceipt}` : 'Card'
   return o.mpesaReceipt ? `M-Pesa ${o.mpesaReceipt}` : 'M-Pesa'
 }
 

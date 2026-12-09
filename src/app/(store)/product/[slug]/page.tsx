@@ -15,10 +15,11 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const { slug } = await params
   const p = await getProductBySlug(slug)
   if (!p) return { title: 'Not found' }
+  const description = p.description || p.subtitle || `${p.name}, from Imports by Steph`
   return {
     title: p.name,
-    description: p.description,
-    openGraph: { title: p.name, description: p.description, images: p.images.slice(0, 1) },
+    description,
+    openGraph: { title: p.name, description, images: p.images.slice(0, 1) },
   }
 }
 
@@ -73,7 +74,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
               swatchNote: p.swatchNote,
               variants: p.variants.map((v) => ({ id: v.id, colour: v.colour, colourHex: v.colourHex, size: v.size, stock: v.stock, price: v.price })),
             }}
-            cutoffHour={settings.sameDayCutoffHour}
+            cutoffHour={settings.sameDayCutoffHour}
             lowStock={settings.lowStockThreshold}
             showStock={showStock}
           >

@@ -55,11 +55,7 @@ export function ProductForm({ product, all, pairings }: { product?: Product & { 
             <Field label="Price (KSh)" hint="Shades can override this, e.g. mini vs full size"><input name="price" type="number" min={1} required defaultValue={product?.price} className="field" /></Field>
             <Field label="URL slug" hint="Leave blank to create from the name"><input name="slug" defaultValue={product?.slug} className="field" /></Field>
           </div>
-          <Field label="Description"><textarea name="description" rows={4} defaultValue={product?.description} className="field h-auto py-3" /></Field>
-          <div className="grid gap-4 md:grid-cols-2">
-            <Field label="Details (one per line)" hint="Size, vegan, cruelty-free, what’s in the set…"><textarea name="details" rows={4} defaultValue={product?.details.join('\n')} className="field h-auto py-3" /></Field>
-            <Field label="Swatch note" hint="Swatched on medium-deep skin, natural light"><input name="swatchNote" defaultValue={product?.swatchNote ?? ''} className="field" /></Field>
-          </div>
+          <Field label="Details (one per line)" hint="Size, vegan, cruelty-free, what’s in the set…"><textarea name="details" rows={4} defaultValue={product?.details.join('\n')} className="field h-auto py-3" /></Field>
         </section>
         <section className="flex flex-col gap-2 border border-line bg-card p-5 md:p-6">
           <h2 className="mb-2 font-display text-2xl">Visibility</h2>
@@ -70,30 +66,6 @@ export function ProductForm({ product, all, pairings }: { product?: Product & { 
           </div>
         </section>
       </div>
-
-      <section className="border border-line bg-card">
-        <div className="grid gap-4 p-5 md:grid-cols-3 md:p-6">
-          <div className="flex flex-col gap-1 md:col-span-3">
-            <h2 className="font-display text-2xl">Lip profile</h2>
-            <p className="text-xs text-muted">Shown on the product page. Finish also helps Lip Match pick the right product for each customer.</p>
-          </div>
-          <Field label="Finish">
-            <select name="finish" defaultValue={product?.finish ?? ''} className="field">
-              <option value="">Not set</option>
-              <option value="matte">Matte</option>
-              <option value="satin">Satin</option>
-              <option value="gloss">High shine / gloss</option>
-              <option value="shimmer">Shimmer</option>
-              <option value="sheer">Sheer tint</option>
-            </select>
-          </Field>
-          <Field label="Coverage (1–5)" hint="1 sheer · 5 full colour"><input name="coverage" type="number" min={1} max={5} defaultValue={product?.coverage ?? ''} className="field" /></Field>
-          <Field label="Wear time"><input name="wearTime" defaultValue={product?.wearTime ?? ''} placeholder="Up to 8 hours" className="field" /></Field>
-          <Field label="Benefit tagline" hint="Separate with · e.g. Hydrating · Non-sticky" className="md:col-span-3"><input name="benefit" defaultValue={product?.benefit ?? ''} className="field" /></Field>
-          <Field label="Key ingredients" className="md:col-span-3 lg:col-span-1"><textarea name="ingredients" rows={3} defaultValue={product?.ingredients ?? ''} className="field h-auto py-3" /></Field>
-          <Field label="How to wear it" className="md:col-span-3 lg:col-span-2"><textarea name="howToUse" rows={3} defaultValue={product?.howToUse ?? ''} className="field h-auto py-3" /></Field>
-        </div>
-      </section>
 
       <section className="flex flex-col gap-4 border border-line bg-card p-5 md:p-6">
         <div className="flex flex-col gap-1">

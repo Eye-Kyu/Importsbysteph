@@ -145,7 +145,7 @@ export function BuyBox({
           </motion.span>
         </AnimatePresence>
       </div>
-      <p className="font-light leading-relaxed text-muted">{p.description}</p>
+      {p.description && <p className="font-light leading-relaxed text-muted">{p.description}</p>}
 
       {children}
 
