@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { Plus, Trash2, Wand2 } from 'lucide-react'
 import { useState } from 'react'
 import { saveProduct } from '@/app/admin/actions'
-import { ActionNotice, Field, GalleryField, ImageField, ProductPicker, SubmitButton, Toggle, useAction, type PickItem } from './ui'
+import { ActionNotice, Field, GalleryField, ImageField, SubmitButton, Toggle, useAction } from './ui'
 import Link from 'next/link'
 import type { Brand, Category, Product, Variant } from '@/db/schema'
 
@@ -12,14 +12,10 @@ const k = () => Math.random().toString(36).slice(2)
 
 export function ProductForm({
   product,
-  all,
-  pairings,
   categories,
   brands,
 }: {
   product?: Product & { variants: Variant[] }
-  all: PickItem[]
-  pairings: string[]
   categories: Category[]
   brands: Brand[]
 }) {
@@ -91,7 +87,9 @@ export function ProductForm({
           <Toggle name="active" defaultChecked={product?.active ?? true} label="Live on the store" sub="Turn off to hide without deleting" />
           <Toggle name="featured" defaultChecked={product?.featured} label="Featured" sub="Shown first in listings" />
           <div className="mt-4">
-            <GalleryField name="images" defaultValue={product?.images ?? []} />
+            <span className="mb-1 block text-sm">Extra photos (optional)</span>
+            <span className="mb-3 block text-xs text-muted">The main photo comes from the shades. These show after it, e.g. texture or on-lips shots.</span>
+            <GalleryField name="images" defaultValue={product?.images ?? []} hint="Drag to reorder." />
           </div>
         </section>
       </div>
@@ -142,7 +140,7 @@ export function ProductForm({
           <div className="mt-2 flex flex-col gap-3 border-t border-line pt-5">
             <div className="flex flex-col gap-1">
               <h3 className="font-display text-xl">Shade photos</h3>
-              <p className="text-xs text-muted">One photo per shade. On the store, hovering or tapping a shade shows its photo. A shade without a photo shows the main product photo.</p>
+              <p className="text-xs text-muted">One photo per shade. The product opens on its first in-stock shade, so that shade's photo is the main product photo on cards and the product page. Hovering or tapping another shade shows its photo.</p>
             </div>
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
               {shades.map((sh) => (
@@ -163,12 +161,6 @@ export function ProductForm({
             </div>
           </div>
         )}
-      </section>
-
-      <section className="border border-line bg-card p-5 md:p-6">
-        <h2 className="mb-1 font-display text-2xl">Better together</h2>
-        <p className="mb-4 text-xs text-muted">Products suggested on this product’s page, e.g. the liner that goes with a gloss.</p>
-        <ProductPicker name="pairings" all={all.filter((p) => p.id !== product?.id)} defaultValue={pairings} label="Pairs well with" />
       </section>
 
       <div className="sticky bottom-0 z-10 -mx-4 flex justify-end gap-3 border-t border-line bg-soft/95 px-4 py-3 backdrop-blur md:static md:mx-0 md:border-0 md:bg-transparent md:p-0">

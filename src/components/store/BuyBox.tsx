@@ -63,7 +63,8 @@ export function BuyBox({
     return out
   }, [p.variants])
   const firstInStock = p.variants.find((v) => v.stock > 0) ?? p.variants[0]
-  const [colour, setColour] = useState<string | null>(colours.length === 1 ? (firstInStock?.colour ?? null) : null)
+  // Open on a shade (the first in stock) so its photo shows straight away.
+  const [colour, setColour] = useState<string | null>(firstInStock?.colour ?? null)
   const sizes = p.variants.filter((v) => v.colour === (colour ?? firstInStock?.colour))
   const [size, setSize] = useState<string | null>(sizes.length === 1 ? sizes[0].size : null)
   const [guide, setGuide] = useState(false)

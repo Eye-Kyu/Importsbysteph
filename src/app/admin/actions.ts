@@ -102,7 +102,6 @@ export async function saveProduct(_: ActionState, f: FormData): Promise<ActionSt
   }
   if (!variants.length) return { error: 'Add at least one shade with stock.' }
   const images = JSON.parse(str(f, 'images') || '[]') as string[]
-  const pairs = JSON.parse(str(f, 'pairings') || '[]') as string[]
   const categoryId = opt(f, 'categoryId')
   const brandId = opt(f, 'brandId')
   const slug = slugify(str(f, 'slug') || name)
@@ -160,9 +159,6 @@ export async function saveProduct(_: ActionState, f: FormData): Promise<ActionSt
         else await tx.insert(s.variants).values(row)
       }
 
-      await tx.delete(s.pairings).where(eq(s.pairings.fromId, pid))
-      const validPairs = pairs.filter((x) => x !== pid)
-      if (validPairs.length) await tx.insert(s.pairings).values(validPairs.map((toId, i) => ({ fromId: pid!, toId, sortOrder: i })))
       return pid
     })
   } catch (e) {

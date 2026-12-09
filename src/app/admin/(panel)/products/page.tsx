@@ -4,6 +4,7 @@ import clsx from 'clsx'
 import { db, schema } from '@/db'
 import { PageHead } from '@/components/admin/AdminShell'
 import { ksh } from '@/lib/format'
+import { mainImage } from '@/lib/product-images'
 import { getSettings } from '@/lib/settings'
 
 export default async function Products({ searchParams }: { searchParams: Promise<{ archived?: string }> }) {
@@ -30,7 +31,7 @@ export default async function Products({ searchParams }: { searchParams: Promise
           const low = p.variants.filter((v) => v.stock <= settings.lowStockThreshold).length
           return (
             <Link key={p.id} href={`/admin/products/${p.id}`} className="flex items-center gap-4 border border-line bg-card p-3 transition-colors hover:border-ink md:p-4">
-              <span className="h-20 w-16 shrink-0 bg-photo bg-cover bg-center" style={p.images[0] ? { backgroundImage: `url(${p.images[0]})` } : undefined} />
+              <span className="h-20 w-16 shrink-0 bg-photo bg-cover bg-center" style={mainImage(p) ? { backgroundImage: `url(${mainImage(p)})` } : undefined} />
               <span className="flex min-w-0 flex-1 flex-col gap-1 lg:flex-row lg:items-center lg:gap-6">
                 <span className="flex min-w-0 flex-col lg:w-72">
                   <span className="truncate font-display text-xl">{p.name}</span>

@@ -1,6 +1,7 @@
 import 'server-only'
 import { and, asc, count, desc, eq, gte, ilike, inArray, isNull, lte, min, or } from 'drizzle-orm'
 import { db, schema } from '@/db'
+import { mainImage, secondImage } from './product-images'
 import type { Brand, Category, CategoryType, Product, Variant } from '@/db/schema'
 
 const s = schema
@@ -58,8 +59,8 @@ export function toCard(p: ProductWithVariants): CardProduct {
     subtitle: p.subtitle,
     price: minPrice,
     fromPrice: new Set(prices).size > 1,
-    image: p.images[0] ?? null,
-    hoverImage: p.images[1] ?? null,
+    image: mainImage(p),
+    hoverImage: secondImage(p),
     badge: p.badge,
     colours,
     totalStock: vs.reduce((n, v) => n + v.stock, 0),
@@ -124,18 +125,10 @@ export async function getProductBySlug(slug: string) {
       variants: { orderBy: [asc(s.variants.sortOrder)] },
       category: true,
       brand: true,
-      pairings: {
-        orderBy: [asc(s.pairings.sortOrder)],
-        with: { to: { with: CARD_WITH } },
-      },
       reviews: { where: eq(s.reviews.approved, true), orderBy: [desc(s.reviews.createdAt)], limit: 12 },
     },
   })
-  if (!p) return null
-  return {
-    ...p,
-    pairs: p.pairings.map((x) => x.to).filter((x) => x.active).map(toCard),
-  }
+  return p ?? null
 }
 
 /** The campaign that is published and running right now (latest start wins). */

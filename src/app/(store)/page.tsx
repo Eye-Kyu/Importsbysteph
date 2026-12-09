@@ -11,30 +11,30 @@ import { Stories } from '@/components/store/Stories'
 import { getActiveCampaign, getCategories, getCategoryStats, getProducts, getStories } from '@/lib/queries'
 import { getSettings } from '@/lib/settings'
 import { ksh } from '@/lib/format'
+import { mainImage } from '@/lib/product-images'
 
 export const dynamic = 'force-dynamic'
 
 export default async function Home() {
-  const [campaign, settings, newIn, bestsellers, bundles, stories, covers, categories, stats] = await Promise.all([
+  const [campaign, settings, newIn, bestsellers, stories, covers, categories, stats] = await Promise.all([
     getActiveCampaign(),
     getSettings(),
     getProducts({ sort: 'new', limit: 8 }),
     getProducts({ limit: 8 }),
-    getProducts({ type: 'bundle', limit: 3 }),
     getStories(),
     // Cover photos for the category circles: featured products first.
-    db
-      .select({ category: schema.products.categoryId, images: schema.products.images })
-      .from(schema.products)
-      .where(eq(schema.products.active, true))
-      .orderBy(desc(schema.products.featured), asc(schema.products.sortOrder)),
+    db.query.products.findMany({
+      columns: { categoryId: true, images: true },
+      where: eq(schema.products.active, true),
+      orderBy: [desc(schema.products.featured), asc(schema.products.sortOrder)],
+      with: { variants: { columns: { colour: true, stock: true, sortOrder: true, image: true } } },
+    }),
     getCategories(),
     getCategoryStats(),
   ])
   // Homepage circles: categories the owner switched on that have something to sell.
-  const bundlesHref = `/shop/${categories.find((c) => c.type === 'bundle')?.slug ?? ''}`.replace(/\/$/, '')
   const circles = categories.filter((c) => c.showOnHome && stats.has(c.id))
-  const coverOf = (cat: string) => covers.find((c) => c.category === cat && c.images.length)?.images[0] ?? null
+  const coverOf = (cat: string) => covers.filter((c) => c.categoryId === cat).map(mainImage).find(Boolean) ?? null
   const feature = campaign?.items[0] ?? newIn[0] ?? null
   const reviews = await db.query.reviews.findMany({
     where: eq(schema.reviews.approved, true),
@@ -170,28 +170,6 @@ export default async function Home() {
         </div>
       </section>
 
-      {/* Bundles */}
-      {bundles.length > 0 && (
-        <section aria-labelledby="bundles-h" className="container-lux py-20 md:py-28">
-          <div className="mb-8 flex flex-wrap items-end justify-between gap-4 md:mb-10">
-            <Reveal>
-              <h2 id="bundles-h" className="font-display text-4xl leading-none md:text-6xl">
-                Better <em>together</em>
-              </h2>
-            </Reveal>
-            <Link href={bundlesHref} className="link-underline eyebrow">
-              All bundles
-            </Link>
-          </div>
-          <div className="grid grid-cols-2 gap-x-3 gap-y-10 md:grid-cols-3 md:gap-x-5">
-            {bundles.map((p, i) => (
-              <Reveal key={p.id} delay={i * 0.08} className={i === 2 ? 'hidden md:block' : ''}>
-                <ProductCard p={p} showStock={showStock} lowStock={settings.lowStockThreshold} />
-              </Reveal>
-            ))}
-          </div>
-        </section>
-      )}
 
       {/* Social proof — real reviews only; Instagram tiles until they arrive */}
       <section className="container-lux pb-20 md:pb-28" aria-labelledby="worn-h">

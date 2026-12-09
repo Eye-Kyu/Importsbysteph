@@ -47,6 +47,6 @@ export const CATEGORY_TYPE_LABEL: Record<string, string> = {
   colour: 'Lip colour: lipstick, gloss, oil (used by Lip Match)',
   liner: 'Lip liner (paired by Lip Match)',
   care: 'Lip care (not in Lip Match)',
-  bundle: 'Bundle / set (shown in “Better together”)',
+  bundle: 'Bundle / set',
   other: 'Other: face, eyes, tools… (not in Lip Match)',
 }

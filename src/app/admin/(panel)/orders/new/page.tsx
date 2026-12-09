@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { asc, eq } from 'drizzle-orm'
 import { db, schema } from '@/db'
+import { mainImage } from '@/lib/product-images'
 import { PageHead } from '@/components/admin/AdminShell'
 import { SaleForm, type SaleProduct } from '@/components/admin/SaleForm'
 
@@ -17,7 +18,7 @@ export default async function NewSale() {
     .map((p) => ({
       id: p.id,
       name: p.name,
-      image: p.images[0] ?? null,
+      image: mainImage(p),
       variants: p.variants
         .sort((a, b) => a.sortOrder - b.sortOrder)
         .map((v) => ({ id: v.id, colour: v.colour, colourHex: v.colourHex, size: v.size, stock: v.stock, price: v.price ?? p.price })),
