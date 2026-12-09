@@ -5,7 +5,7 @@ import { useActionState, useEffect, useRef, useState } from 'react'
 import { useFormStatus } from 'react-dom'
 import clsx from 'clsx'
 import { uploadFile, type ActionState } from '@/app/admin/actions'
-import { CATEGORY_LABEL, isVideoUrl } from '@/lib/format'
+import { isVideoUrl } from '@/lib/format'
 
 export function SubmitButton({ children, className, variant = 'solid' }: { children: React.ReactNode; className?: string; variant?: 'solid' | 'accent' | 'line' }) {
   const { pending } = useFormStatus()
@@ -230,7 +230,7 @@ export function GalleryField({ name, defaultValue }: { name: string; defaultValu
   )
 }
 
-export type PickItem = { id: string; name: string; category?: string }
+export type PickItem = { id: string; name: string; category?: string | null }
 
 /** Searchable multi-select; order of selection is kept. */
 export function ProductPicker({ name, all, defaultValue, label }: { name: string; all: PickItem[]; defaultValue: string[]; label: string }) {
@@ -273,7 +273,7 @@ export function ProductPicker({ name, all, defaultValue, label }: { name: string
                 }}
                 className="flex min-h-11 w-full items-center justify-between px-3 text-left text-sm hover:bg-soft"
               >
-                {p.name} <span className="text-xs text-muted">{p.category ? (CATEGORY_LABEL[p.category] ?? p.category) : null}</span>
+                {p.name} <span className="text-xs text-muted">{p.category ?? null}</span>
               </button>
             </li>
           ))}
@@ -298,4 +298,16 @@ export function StatusPill({ status }: { status: string }) {
     ENDED: 'bg-soft text-muted',
   }
   return <span className={clsx('inline-flex h-7 items-center whitespace-nowrap px-2.5 text-[10px] uppercase tracking-[0.12em]', map[status] ?? 'bg-soft')}>{status.replace('_', ' ').toLowerCase()}</span>
+}
+
+/** Delete button whose server action can refuse (e.g. “still has products”) and say why. */
+export function DeleteForm({ action, id, label = 'Delete' }: { action: (s: ActionState, f: FormData) => Promise<ActionState>; id: string; label?: string }) {
+  const [state, run] = useAction(action)
+  return (
+    <form action={run}>
+      <input type="hidden" name="id" value={id} />
+      <ActionNotice state={state} />
+      <button className="btn min-h-11 text-muted hover:text-accent-text">{label}</button>
+    </form>
+  )
 }

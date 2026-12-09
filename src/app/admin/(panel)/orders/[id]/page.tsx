@@ -88,6 +88,7 @@ export default async function OrderDetail({ params }: { params: Promise<{ id: st
               </p>
             )}
             <p className="text-muted">{inStore ? 'Sold in store' : o.address}</p>
+            {o.heardFrom && <p className="text-xs text-muted">Heard about us: <span className="text-ink">{o.heardFrom}</span></p>}
             <p className="text-xs text-muted">
               {inStore
                 ? `Paid: ${paymentLine(o as BriefOrder)}`

@@ -7,7 +7,7 @@ import { ProductGallery } from '@/components/store/ProductGallery'
 import { LipProfile } from '@/components/store/LipProfile'
 import { getActiveCampaign, getProductBySlug } from '@/lib/queries'
 import { getSettings } from '@/lib/settings'
-import { CATEGORY_LABEL, SLUG_OF, ksh } from '@/lib/format'
+import { ksh } from '@/lib/format'
 
 export const dynamic = 'force-dynamic'
 
@@ -30,7 +30,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   const showStock = campaign?.showStockNudges ?? true
   const matches = p.reviews.map((r) => r.shadeMatch).filter((f): f is number => !!f)
   const matchAvg = matches.length ? matches.reduce((a, b) => a + b, 0) / matches.length : null
-  const catHref = `/shop/${SLUG_OF[p.category]}`
+  const catHref = p.category ? `/shop/${p.category.slug}` : '/shop'
   const details = [...p.details, ...(p.ingredients ? [`Key ingredients: ${p.ingredients}`] : [])]
 
   const jsonLd = {
@@ -39,7 +39,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
     name: p.name,
     description: p.description,
     image: p.images,
-    brand: { '@type': 'Brand', name: 'Imports by Steph' },
+    brand: { '@type': 'Brand', name: p.brand?.name ?? 'Imports by Steph' },
     offers: {
       '@type': 'AggregateOffer',
       priceCurrency: 'KES',
@@ -53,11 +53,11 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
     <div>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
       <nav aria-label="Breadcrumb" className="container-lux pt-5 text-[11px] uppercase tracking-[0.12em] text-muted md:pt-7">
-        <Link href="/shop" className="link-underline">Shop</Link> / <Link href={catHref} className="link-underline">{CATEGORY_LABEL[p.category]}</Link> / <span className="text-ink">{p.name}</span>
+        <Link href="/shop" className="link-underline">Shop</Link> / <Link href={catHref} className="link-underline">{p.category?.name ?? 'All'}</Link> / <span className="text-ink">{p.name}</span>
       </nav>
 
       <section className="container-lux grid gap-8 pb-20 pt-5 md:grid-cols-[1.25fr_1fr] md:gap-10 md:pb-28 md:pt-7 lg:gap-16">
-        <ProductGallery images={p.images} name={p.name} swatchNote={p.swatchNote} category={p.category} />
+        <ProductGallery productId={p.id} images={p.images} shadeImages={[...new Set(p.variants.map((v) => v.image).filter((x): x is string => !!x))]} name={p.name} swatchNote={p.swatchNote} category={p.category?.type ?? 'other'} />
         <div className="md:sticky md:top-24 md:self-start">
           <BuyBox
             p={{
@@ -65,14 +65,15 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
               slug: p.slug,
               name: p.name,
               subtitle: p.subtitle,
-              category: p.category,
+              type: p.category?.type ?? null,
+              brand: p.brand ? { name: p.brand.name, slug: p.brand.slug } : null,
               price: p.price,
               badge: p.badge,
               description: p.description,
               details,
               image: p.images[0] ?? null,
               swatchNote: p.swatchNote,
-              variants: p.variants.map((v) => ({ id: v.id, colour: v.colour, colourHex: v.colourHex, size: v.size, stock: v.stock, price: v.price })),
+              variants: p.variants.map((v) => ({ id: v.id, colour: v.colour, colourHex: v.colourHex, size: v.size, stock: v.stock, price: v.price, image: v.image })),
             }}
             cutoffHour={settings.sameDayCutoffHour}
             lowStock={settings.lowStockThreshold}

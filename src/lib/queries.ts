@@ -1,17 +1,24 @@
 import 'server-only'
-import { and, asc, desc, eq, gte, ilike, inArray, isNull, lte, or } from 'drizzle-orm'
+import { and, asc, count, desc, eq, gte, ilike, inArray, isNull, lte, min, or } from 'drizzle-orm'
 import { db, schema } from '@/db'
-import type { Category, Product, Variant } from '@/db/schema'
+import type { Brand, Category, CategoryType, Product, Variant } from '@/db/schema'
 
 const s = schema
 
-export type ProductWithVariants = Product & { variants: Variant[] }
+export type ProductWithVariants = Product & { variants: Variant[]; category?: Category | null; brand?: Brand | null }
+
+/** Load these with every product that becomes a card. */
+const CARD_WITH = { variants: true, category: true, brand: true } as const
 
 export type CardProduct = {
   id: string
   slug: string
   name: string
-  category: Category
+  /** How the store treats the product's category (Lip Match, bundles); null if uncategorised */
+  type: CategoryType | null
+  categoryId: string | null
+  categoryName: string | null
+  brand: { name: string; slug: string } | null
   subtitle: string | null
   price: number
   fromPrice: boolean
@@ -44,7 +51,10 @@ export function toCard(p: ProductWithVariants): CardProduct {
     id: p.id,
     slug: p.slug,
     name: p.name,
-    category: p.category,
+    type: p.category?.type ?? null,
+    categoryId: p.categoryId,
+    categoryName: p.category?.name ?? null,
+    brand: p.brand ? { name: p.brand.name, slug: p.brand.slug } : null,
     subtitle: p.subtitle,
     price: minPrice,
     fromPrice: new Set(prices).size > 1,
@@ -65,7 +75,9 @@ export function toCard(p: ProductWithVariants): CardProduct {
 }
 
 export async function getProducts(opts: {
-  category?: Category
+  categoryId?: string
+  type?: CategoryType
+  brandId?: string
   sort?: 'new' | 'price-asc' | 'price-desc'
   q?: string
   min?: number
@@ -74,7 +86,13 @@ export async function getProducts(opts: {
   limit?: number
 } = {}) {
   const where = [eq(s.products.active, true)]
-  if (opts.category) where.push(eq(s.products.category, opts.category))
+  if (opts.categoryId) where.push(eq(s.products.categoryId, opts.categoryId))
+  if (opts.brandId) where.push(eq(s.products.brandId, opts.brandId))
+  if (opts.type) {
+    const ids = (await getCategories()).filter((c) => c.type === opts.type).map((c) => c.id)
+    if (!ids.length) return []
+    where.push(inArray(s.products.categoryId, ids))
+  }
   if (opts.q) where.push(or(ilike(s.products.name, `%${opts.q}%`), ilike(s.products.description, `%${opts.q}%`))!)
   if (opts.min) where.push(gte(s.products.price, opts.min))
   if (opts.max) where.push(lte(s.products.price, opts.max))
@@ -94,7 +112,7 @@ export async function getProducts(opts: {
     where: and(...where),
     orderBy,
     limit: opts.limit,
-    with: { variants: true },
+    with: CARD_WITH,
   })
   return rows.map(toCard)
 }
@@ -104,9 +122,11 @@ export async function getProductBySlug(slug: string) {
     where: and(eq(s.products.slug, slug), eq(s.products.active, true)),
     with: {
       variants: { orderBy: [asc(s.variants.sortOrder)] },
+      category: true,
+      brand: true,
       pairings: {
         orderBy: [asc(s.pairings.sortOrder)],
-        with: { to: { with: { variants: true } } },
+        with: { to: { with: CARD_WITH } },
       },
       reviews: { where: eq(s.reviews.approved, true), orderBy: [desc(s.reviews.createdAt)], limit: 12 },
     },
@@ -127,7 +147,7 @@ export async function getActiveCampaign() {
     with: {
       products: {
         orderBy: [asc(s.campaignProducts.sortOrder)],
-        with: { product: { with: { variants: true } } },
+        with: { product: { with: CARD_WITH } },
       },
     },
   })
@@ -142,7 +162,7 @@ export async function getLook(lookId?: string | null) {
     with: {
       hotspots: {
         orderBy: [asc(s.hotspots.sortOrder)],
-        with: { product: { with: { variants: true } } },
+        with: { product: { with: CARD_WITH } },
       },
     },
   })
@@ -171,3 +191,36 @@ export async function getStories(): Promise<StoryGroup[]> {
   }
   return [...groups].map(([name, slides]) => ({ name, slides }))
 }
+
+/** Every category, in the owner's order. */
+export function getCategories() {
+  return db.query.categories.findMany({ orderBy: [asc(s.categories.sortOrder), asc(s.categories.name)] })
+}
+
+/** Every brand, in the owner's order. */
+export function getBrands() {
+  return db.query.brands.findMany({ orderBy: [asc(s.brands.sortOrder), asc(s.brands.name)] })
+}
+
+/** Live product count and lowest price per category, for the homepage circles. */
+export async function getCategoryStats() {
+  const rows = await db
+    .select({ id: s.products.categoryId, n: count(), from: min(s.products.price) })
+    .from(s.products)
+    .where(eq(s.products.active, true))
+    .groupBy(s.products.categoryId)
+  return new Map(rows.filter((r) => r.id).map((r) => [r.id!, { n: r.n, from: r.from ?? 0 }]))
+}
+
+/** Products for the admin pickers, labelled with their category name. */
+export function getPickItems(activeOnly = false) {
+  return db
+    .select({ id: s.products.id, name: s.products.name, category: s.categories.name })
+    .from(s.products)
+    .leftJoin(s.categories, eq(s.categories.id, s.products.categoryId))
+    .where(activeOnly ? eq(s.products.active, true) : undefined)
+    .orderBy(asc(s.products.name))
+}
+
+export const getCategoryBySlug = (slug: string) => db.query.categories.findFirst({ where: eq(s.categories.slug, slug) })
+export const getBrandBySlug = (slug: string) => db.query.brands.findFirst({ where: eq(s.brands.slug, slug) })

@@ -4,7 +4,7 @@ import { Reveal, RevealLines } from '@/components/motion/Reveal'
 import { LipMatch } from '@/components/store/LipMatch'
 import { ProductCard } from '@/components/store/ProductCard'
 import { Media } from '@/components/ui/Media'
-import { getProducts } from '@/lib/queries'
+import { getCategories, getProducts } from '@/lib/queries'
 import { getSettings } from '@/lib/settings'
 
 export const dynamic = 'force-dynamic'
@@ -14,8 +14,10 @@ export const metadata = {
 }
 
 export default async function LipMatchPage() {
-  const [all, bundles, settings] = await Promise.all([getProducts({}), getProducts({ category: 'BUNDLE' }), getSettings()])
-  const colour = all.filter((p) => p.category !== 'BUNDLE' && p.category !== 'LIP_CARE')
+  const [all, bundles, settings, categories] = await Promise.all([getProducts({}), getProducts({ type: 'bundle' }), getSettings(), getCategories()])
+  const bundlesHref = `/shop/${categories.find((c) => c.type === 'bundle')?.slug ?? ''}`.replace(/\/$/, '')
+  // Lips only: colours to match, liners to pair. Care, bundles and other categories (e.g. blush) stay out.
+  const colour = all.filter((p) => p.type === 'colour' || p.type === 'liner')
 
   return (
     <>
@@ -33,7 +35,7 @@ export default async function LipMatchPage() {
               <Link href="#finder" className="btn btn-accent">
                 Start the quiz
               </Link>
-              <Link href="/shop/bundles" className="btn btn-line">
+              <Link href={bundlesHref} className="btn btn-line">
                 Shop combos
               </Link>
             </div>

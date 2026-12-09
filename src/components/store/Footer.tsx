@@ -4,7 +4,7 @@ import type { StoreSettings } from '@/lib/settings'
 import { SocialIcon, socialItems } from '@/components/ui/Social'
 import { WHATSAPP } from '@/lib/whatsapp-number'
 
-export function Footer({ settings }: { settings: StoreSettings }) {
+export function Footer({ settings, categories }: { settings: StoreSettings; categories: { name: string; slug: string }[] }) {
   const socials = socialItems({ ...settings, whatsapp: WHATSAPP })
   return (
     <footer className="bg-band text-band-ink">
@@ -21,11 +21,9 @@ export function Footer({ settings }: { settings: StoreSettings }) {
             <div className="flex flex-col">
               <span className="eyebrow mb-3 opacity-60">Shop</span>
               <Link href="/shop?sort=new">New In</Link>
-              <Link href="/shop/lipstick">Lipsticks</Link>
-              <Link href="/shop/lip-gloss">Lip Gloss</Link>
-              <Link href="/shop/lip-liner">Lip Liners</Link>
-              <Link href="/shop/lip-care">Lip Care</Link>
-              <Link href="/shop/bundles">Bundles</Link>
+              {categories.map((c) => (
+                <Link key={c.slug} href={`/shop/${c.slug}`}>{c.name}</Link>
+              ))}
             </div>
             <div className="flex flex-col">
               <span className="eyebrow mb-3 opacity-60">Help</span>

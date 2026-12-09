@@ -1,6 +1,7 @@
 import bcrypt from 'bcryptjs'
 import { db, schema } from './index'
-import type { Category } from './schema'
+import type { LegacyCategory } from './schema'
+import { ensureCategories } from './default-categories'
 import { DEFAULT_DELIVERY } from '../lib/settings-defaults'
 
 const s = schema
@@ -9,7 +10,7 @@ type Shade = { name: string; hex: string; stock?: number }
 type SeedProduct = {
   slug: string
   name: string
-  category: Category
+  category: LegacyCategory
   subtitle?: string
   description: string
   price: number
@@ -309,6 +310,8 @@ async function main() {
   await db.delete(s.variants)
   await db.delete(s.products)
 
+  await ensureCategories()
+
   const bySlug: Record<string, string> = {}
   let order = 0
   for (const p of products) {
@@ -317,7 +320,7 @@ async function main() {
       .values({
         slug: p.slug,
         name: p.name,
-        category: p.category,
+        categoryId: p.category,
         subtitle: p.subtitle,
         description: p.description,
         price: p.price,

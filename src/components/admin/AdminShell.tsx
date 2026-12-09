@@ -1,6 +1,6 @@
 'use client'
 import { AnimatePresence, motion } from 'motion/react'
-import { LayoutGrid, Package, ShoppingCart, Megaphone, Image as ImageIcon, CircleDot, MessageSquareQuote, Settings, LogOut, Menu, X, ExternalLink } from 'lucide-react'
+import { BadgeCheck, LayoutGrid, Package, Tags, ShoppingCart, Megaphone, Image as ImageIcon, CircleDot, MessageSquareQuote, Settings, LogOut, Menu, X, ExternalLink } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useEffect, useState } from 'react'
@@ -13,6 +13,8 @@ const NAV = [
   { href: '/admin', label: 'Overview', icon: LayoutGrid },
   { href: '/admin/orders', label: 'Orders', icon: ShoppingCart },
   { href: '/admin/products', label: 'Products', icon: Package },
+  { href: '/admin/categories', label: 'Categories', icon: Tags },
+  { href: '/admin/brands', label: 'Brands', icon: BadgeCheck },
   { href: '/admin/campaigns', label: 'Campaigns', icon: Megaphone },
   { href: '/admin/stories', label: 'Stories', icon: CircleDot },
   { href: '/admin/looks', label: 'Lookbooks', icon: ImageIcon },

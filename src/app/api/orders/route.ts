@@ -16,6 +16,7 @@ const Body = z.object({
   address: z.string().trim().max(300).default(''),
   giftWrap: z.boolean().default(false),
   giftNote: z.string().max(240).optional(),
+  heardFrom: z.string().trim().max(60).optional(),
   payment: z.enum(['MPESA', 'CARD']).default('MPESA'),
   items: z.array(z.object({ variantId: z.string(), qty: z.number().int().min(1).max(10) })).min(1).max(30),
 })
@@ -75,6 +76,7 @@ export async function POST(req: Request) {
         total,
         giftWrap: b.giftWrap,
         giftNote: b.giftNote || null,
+        heardFrom: b.heardFrom || null,
         paymentMethod: b.payment,
       })
       .returning()

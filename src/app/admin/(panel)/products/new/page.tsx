@@ -1,16 +1,15 @@
 import Link from 'next/link'
-import { asc } from 'drizzle-orm'
-import { db, schema } from '@/db'
 import { PageHead } from '@/components/admin/AdminShell'
 import { ProductForm } from '@/components/admin/ProductForm'
+import { getBrands, getCategories, getPickItems } from '@/lib/queries'
 
 export default async function NewProduct() {
-  const all = await db.select({ id: schema.products.id, name: schema.products.name, category: schema.products.category }).from(schema.products).orderBy(asc(schema.products.name))
+  const [all, categories, brands] = await Promise.all([getPickItems(), getCategories(), getBrands()])
   return (
     <>
       <Link href="/admin/products" className="link-underline mb-4 inline-block text-xs uppercase tracking-[0.14em] text-muted">← Products</Link>
       <PageHead title="New product" />
-      <ProductForm all={all} pairings={[]} />
+      <ProductForm all={all} pairings={[]} categories={categories} brands={brands} />
     </>
   )
 }
