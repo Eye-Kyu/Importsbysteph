@@ -4,7 +4,7 @@ import { Banknote, CreditCard, Minus, Plus, Search, Smartphone, Trash2 } from 'l
 import { useMemo, useState } from 'react'
 import clsx from 'clsx'
 import { recordSale } from '@/app/admin/actions'
-import { ksh } from '@/lib/format'
+import { HEARD_FROM, HEARD_OTHER, ksh } from '@/lib/format'
 import { ActionNotice, Field, SubmitButton, useAction } from './ui'
 
 export type SaleProduct = {
@@ -28,6 +28,7 @@ export function SaleForm({ products }: { products: SaleProduct[] }) {
   const [lines, setLines] = useState<Line[]>([])
   const [q, setQ] = useState('')
   const [payment, setPayment] = useState<(typeof PAYMENTS)[number]['k']>('CASH')
+  const [heard, setHeard] = useState('')
 
   const byId = useMemo(() => new Map(products.map((p) => [p.id, p])), [products])
   const results = useMemo(() => {
@@ -207,6 +208,20 @@ export function SaleForm({ products }: { products: SaleProduct[] }) {
           <Field label="Client phone (optional)" hint="Lets you send them a WhatsApp thank-you from the order.">
             <input name="phone" type="tel" inputMode="tel" placeholder="07…" className="field" />
           </Field>
+          <Field label="Where did they hear about us? (optional)">
+            <select name="heardFrom" value={heard} onChange={(e) => setHeard(e.target.value)} className="field">
+              <option value="">Not asked</option>
+              {HEARD_FROM.map((h) => (
+                <option key={h} value={h}>{h}</option>
+              ))}
+              <option value={HEARD_OTHER}>{HEARD_OTHER}…</option>
+            </select>
+          </Field>
+          {heard === HEARD_OTHER && (
+            <Field label="Where exactly?">
+              <input name="heardFromOther" maxLength={60} placeholder="e.g. a billboard, an event" className="field" />
+            </Field>
+          )}
           <dl className="flex items-baseline justify-between border-t border-line pt-4">
             <dt className="text-sm text-muted">{lines.reduce((n, l) => n + l.qty, 0)} item(s)</dt>
             <dd className="font-display text-3xl tabular-nums">{ksh(total)}</dd>

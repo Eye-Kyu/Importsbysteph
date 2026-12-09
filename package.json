@@ -13,7 +13,8 @@
     "db:studio": "drizzle-kit studio",
     "db:seed": "tsx --env-file=.env src/db/seed.ts",
     "db:seed:demo": "tsx --env-file=.env src/db/seed-demo.ts",
-    "vercel-build": "drizzle-kit push && SEED_IF_EMPTY=1 tsx src/db/seed.ts && next build"
+    "db:categories": "tsx --env-file=.env src/db/migrate-categories.ts",
+    "vercel-build": "drizzle-kit push && tsx src/db/migrate-categories.ts && SEED_IF_EMPTY=1 tsx src/db/seed.ts && next build"
   },
   "dependencies": {
     "@fontsource-variable/cormorant-garamond": "^5.3.0",

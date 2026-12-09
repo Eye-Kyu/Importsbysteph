@@ -10,16 +10,19 @@ import { familyOf } from '@/lib/shade'
 import { useCart } from '@/store/cart'
 import { useToast } from '@/store/toast'
 import { useWishlist } from '@/store/wishlist'
+import { useShadePreview } from '@/store/shade'
+import Link from 'next/link'
 import { waLink } from './WhatsAppFab'
 
-type V = { id: string; colour: string; colourHex: string; size: string; stock: number; price: number | null }
+type V = { id: string; colour: string; colourHex: string; size: string; stock: number; price: number | null; image?: string | null }
 
 export type BuyBoxProduct = {
   id: string
   slug: string
   name: string
   subtitle: string | null
-  category: string
+  type: string | null
+  brand: { name: string; slug: string } | null
   price: number
   badge: string | null
   description: string
@@ -51,8 +54,12 @@ export function BuyBox({
   children?: React.ReactNode
 }) {
   const colours = useMemo(() => {
-    const out: { name: string; hex: string }[] = []
-    for (const v of p.variants) if (!out.find((c) => c.name === v.colour)) out.push({ name: v.colour, hex: v.colourHex })
+    const out: { name: string; hex: string; image: string | null }[] = []
+    for (const v of p.variants) {
+      const c = out.find((x) => x.name === v.colour)
+      if (!c) out.push({ name: v.colour, hex: v.colourHex, image: v.image ?? null })
+      else if (!c.image && v.image) c.image = v.image
+    }
     return out
   }, [p.variants])
   const firstInStock = p.variants.find((v) => v.stock > 0) ?? p.variants[0]
@@ -68,6 +75,10 @@ export function BuyBox({
   const setOpen = useCart((s) => s.setOpen)
   const push = useToast((s) => s.push)
   const wished = useWishlist((s) => s.ids.includes(p.id))
+  const setPreview = useShadePreview((s) => s.set)
+  const shadeImage = (name: string | null) => (name ? (colours.find((c) => c.name === name)?.image ?? null) : null)
+  // What the gallery shows when no swatch is hovered: the picked shade's photo, else the cover.
+  const rest = () => setPreview(p.id, shadeImage(colour))
   const toggleWish = useWishlist((s) => s.toggle)
 
   const variant = colour ? (sizes.find((v) => v.size === size) ?? null) : null
@@ -80,6 +91,13 @@ export function BuyBox({
     else if (size && !sizes.find((v) => v.size === size)) setSize(null)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [colour])
+
+  // Keep the gallery on the picked shade; clear the preview when leaving the page.
+  useEffect(() => {
+    setPreview(p.id, shadeImage(colour))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [colour, p.id])
+  useEffect(() => () => setPreview(p.id, null), [p.id, setPreview])
 
   // Sticky add-to-bag on phones once the main button scrolls away
   useEffect(() => {
@@ -116,9 +134,10 @@ export function BuyBox({
       window.open(waLink(`Hi Steph, please let me know when the ${p.name} in ${variant.colour} is back 💜`), '_blank')
       return
     }
-    add({ variantId: variant.id, productId: p.id, slug: p.slug, name: p.name, colour: variant.colour, size: variant.size, price, image: p.image })
-    flyToBag(btn.current, p.image)
-    push({ title: 'Added to your bag', body: `${p.name}${multiShade ? ` · ${variant.colour}` : ''}`, image: p.image, href: '/checkout' })
+    const image = shadeImage(variant.colour) ?? p.image
+    add({ variantId: variant.id, productId: p.id, slug: p.slug, name: p.name, colour: variant.colour, size: variant.size, price, image })
+    flyToBag(btn.current, image)
+    push({ title: 'Added to your bag', body: `${p.name}${multiShade ? ` · ${variant.colour}` : ''}`, image, href: '/checkout' })
     setAdded(true)
     setTimeout(() => setAdded(false), 2400)
   }
@@ -136,7 +155,16 @@ export function BuyBox({
   return (
     <div className="flex flex-col gap-6 md:gap-7">
       <div className="flex flex-col gap-3">
-        {p.badge && <span className="eyebrow text-accent-text">{p.badge}</span>}
+        {(p.brand || p.badge) && (
+          <span className="eyebrow flex flex-wrap gap-x-3 text-accent-text">
+            {p.brand && (
+              <Link href={`/brand/${p.brand.slug}`} className="hover:underline">
+                {p.brand.name}
+              </Link>
+            )}
+            {p.badge && <span>{p.badge}</span>}
+          </span>
+        )}
         <h1 className="font-display text-[clamp(38px,6vw,56px)] font-normal leading-[1]">{p.name}</h1>
         {p.subtitle && <span className="text-sm text-muted">{p.subtitle}</span>}
         <AnimatePresence mode="wait" initial={false}>
@@ -172,6 +200,10 @@ export function BuyBox({
                 <button
                   key={c.name}
                   onClick={() => setColour(c.name)}
+                  onMouseEnter={() => setPreview(p.id, c.image)}
+                  onMouseLeave={rest}
+                  onFocus={() => setPreview(p.id, c.image)}
+                  onBlur={rest}
                   aria-label={`${c.name}${out ? ' (sold out)' : ''}`}
                   aria-pressed={on}
                   title={c.name}

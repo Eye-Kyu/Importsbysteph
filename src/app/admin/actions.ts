@@ -1,7 +1,7 @@
 'use server'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
-import { and, eq, inArray, notInArray, sql } from 'drizzle-orm'
+import { and, count, eq, inArray, notInArray, sql } from 'drizzle-orm'
 import bcrypt from 'bcryptjs'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { cloudinaryConfig, uploadToCloudinary } from '@/lib/cloudinary'
@@ -9,8 +9,8 @@ import path from 'node:path'
 import { db, schema } from '@/db'
 import { createSession, destroySession, requireAdmin } from '@/lib/auth'
 import { rateLimit } from '@/lib/rate-limit'
-import { isVideoUrl, normalizePhone, slugify } from '@/lib/format'
-import type { Category, OrderStatus } from '@/db/schema'
+import { HEARD_OTHER, isVideoUrl, normalizePhone, slugify } from '@/lib/format'
+import { CATEGORY_TYPES, type CategoryType, type OrderStatus } from '@/db/schema'
 import { headers } from 'next/headers'
 
 const s = schema
@@ -85,7 +85,7 @@ export async function uploadFile(f: FormData): Promise<{ url?: string; error?: s
 
 /* ─── Products ───────────────────────────────────────── */
 
-type VariantInput = { id?: string; colour: string; colourHex: string; size: string; sku: string; stock: number; price: number | null }
+type VariantInput = { id?: string; colour: string; colourHex: string; size: string; sku: string; stock: number; price: number | null; image?: string | null }
 
 export async function saveProduct(_: ActionState, f: FormData): Promise<ActionState> {
   await requireAdmin()
@@ -103,13 +103,15 @@ export async function saveProduct(_: ActionState, f: FormData): Promise<ActionSt
   if (!variants.length) return { error: 'Add at least one shade with stock.' }
   const images = JSON.parse(str(f, 'images') || '[]') as string[]
   const pairs = JSON.parse(str(f, 'pairings') || '[]') as string[]
-  const category = str(f, 'category') as Category
+  const categoryId = opt(f, 'categoryId')
+  const brandId = opt(f, 'brandId')
   const slug = slugify(str(f, 'slug') || name)
 
   const data = {
     name,
     slug,
-    category,
+    categoryId,
+    brandId,
     subtitle: opt(f, 'subtitle'),
     price,
     compareAt: num(f, 'compareAt'),
@@ -151,6 +153,7 @@ export async function saveProduct(_: ActionState, f: FormData): Promise<ActionSt
           sku: (v.sku || `${slug}-${v.colour}-${v.size}`).toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 40),
           stock: Math.max(0, Math.floor(Number(v.stock) || 0)),
           price: v.price ? Math.floor(Number(v.price)) : null,
+          image: typeof v.image === 'string' && v.image.trim() ? v.image.trim() : null,
           sortOrder: i,
         }
         if (v.id) await tx.update(s.variants).set(row).where(eq(s.variants.id, v.id))
@@ -223,6 +226,8 @@ export async function recordSale(_: ActionState, f: FormData): Promise<ActionSta
   const rawPhone = str(f, 'phone')
   const phone = rawPhone ? normalizePhone(rawPhone) : ''
   if (phone === null) return { error: 'That phone number doesn’t look right. Use 07… or leave it blank.' }
+  const heard = opt(f, 'heardFrom')
+  const heardFrom = heard === HEARD_OTHER ? (opt(f, 'heardFromOther')?.slice(0, 60) ?? HEARD_OTHER) : heard
 
   // The same shade can be added twice; check stock against the combined quantity.
   const wanted = new Map<string, number>()
@@ -242,6 +247,7 @@ export async function recordSale(_: ActionState, f: FormData): Promise<ActionSta
         .insert(s.orders)
         .values({
           channel: 'IN_STORE',
+          heardFrom,
           customerName: str(f, 'customerName') || 'Walk-in customer',
           phone,
           deliveryMethod: 'In store',
@@ -284,6 +290,92 @@ export async function recordSale(_: ActionState, f: FormData): Promise<ActionSta
   revalidatePath('/admin', 'layout')
   revalidateStore()
   redirect(`/admin/orders/${orderId}`)
+}
+
+/* ─── Categories & brands ───────────────────────────── */
+
+const slugTaken = (e: unknown) => /unique|duplicate/i.test(String((e as Error)?.message ?? e))
+
+export async function saveCategory(_: ActionState, f: FormData): Promise<ActionState> {
+  await requireAdmin()
+  const id = opt(f, 'id')
+  const name = str(f, 'name')
+  if (!name) return { error: 'Give the category a name, e.g. Blush.' }
+  const type = str(f, 'type') as CategoryType
+  const data = {
+    name,
+    slug: slugify(str(f, 'slug') || name),
+    type: CATEGORY_TYPES.includes(type) ? type : 'other',
+    tagline: opt(f, 'tagline'),
+    description: opt(f, 'description'),
+    image: opt(f, 'image'),
+    showOnHome: bool(f, 'showOnHome'),
+    sortOrder: num(f, 'sortOrder') ?? 0,
+  }
+  if (!data.slug) return { error: 'The web address needs letters or numbers.' }
+  let cid = id
+  try {
+    if (cid) await db.update(s.categories).set(data).where(eq(s.categories.id, cid))
+    else cid = (await db.insert(s.categories).values(data).returning({ id: s.categories.id }))[0].id
+  } catch (e) {
+    if (slugTaken(e)) return { error: 'Another category already uses that web address. Change the name or slug.' }
+    console.error(e)
+    return { error: 'Could not save. Please try again.' }
+  }
+  revalidatePath('/admin', 'layout')
+  revalidateStore()
+  if (!id) redirect(`/admin/categories/${cid}?saved=1`)
+  return { ok: true, message: 'Saved' }
+}
+
+export async function deleteCategory(_: ActionState, f: FormData): Promise<ActionState> {
+  await requireAdmin()
+  const id = str(f, 'id')
+  const [{ n }] = await db.select({ n: count() }).from(s.products).where(eq(s.products.categoryId, id))
+  if (n) return { error: `${n} product${n === 1 ? ' is' : 's are'} still in this category. Move ${n === 1 ? 'it' : 'them'} to another category first.` }
+  await db.delete(s.categories).where(eq(s.categories.id, id))
+  revalidatePath('/admin', 'layout')
+  revalidateStore()
+  redirect('/admin/categories')
+}
+
+export async function saveBrand(_: ActionState, f: FormData): Promise<ActionState> {
+  await requireAdmin()
+  const id = opt(f, 'id')
+  const name = str(f, 'name')
+  if (!name) return { error: 'Give the brand a name, e.g. Rhode.' }
+  const data = {
+    name,
+    slug: slugify(str(f, 'slug') || name),
+    logo: opt(f, 'logo'),
+    description: opt(f, 'description'),
+    sortOrder: num(f, 'sortOrder') ?? 0,
+  }
+  if (!data.slug) return { error: 'The web address needs letters or numbers.' }
+  let bid = id
+  try {
+    if (bid) await db.update(s.brands).set(data).where(eq(s.brands.id, bid))
+    else bid = (await db.insert(s.brands).values(data).returning({ id: s.brands.id }))[0].id
+  } catch (e) {
+    if (slugTaken(e)) return { error: 'Another brand already uses that web address. Change the name or slug.' }
+    console.error(e)
+    return { error: 'Could not save. Please try again.' }
+  }
+  revalidatePath('/admin', 'layout')
+  revalidateStore()
+  if (!id) redirect(`/admin/brands/${bid}?saved=1`)
+  return { ok: true, message: 'Saved' }
+}
+
+export async function deleteBrand(_: ActionState, f: FormData): Promise<ActionState> {
+  await requireAdmin()
+  const id = str(f, 'id')
+  const [{ n }] = await db.select({ n: count() }).from(s.products).where(eq(s.products.brandId, id))
+  if (n) return { error: `${n} product${n === 1 ? ' still uses' : 's still use'} this brand. Change ${n === 1 ? 'it' : 'them'} to another brand or “No brand” first.` }
+  await db.delete(s.brands).where(eq(s.brands.id, id))
+  revalidatePath('/admin', 'layout')
+  revalidateStore()
+  redirect('/admin/brands')
 }
 
 /* ─── Campaigns ──────────────────────────────────────── */

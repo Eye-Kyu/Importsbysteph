@@ -3,13 +3,13 @@ import { asc, desc } from 'drizzle-orm'
 import clsx from 'clsx'
 import { db, schema } from '@/db'
 import { PageHead } from '@/components/admin/AdminShell'
-import { CATEGORY_LABEL, ksh } from '@/lib/format'
+import { ksh } from '@/lib/format'
 import { getSettings } from '@/lib/settings'
 
 export default async function Products({ searchParams }: { searchParams: Promise<{ archived?: string }> }) {
   const { archived } = await searchParams
   const [rows, settings] = await Promise.all([
-    db.query.products.findMany({ orderBy: [desc(schema.products.active), asc(schema.products.category), asc(schema.products.sortOrder)], with: { variants: true } }),
+    db.query.products.findMany({ orderBy: [desc(schema.products.active), asc(schema.products.categoryId), asc(schema.products.sortOrder)], with: { variants: true, category: true, brand: true } }),
     getSettings(),
   ])
   const list = rows.filter((p) => (archived ? !p.active : p.active))
@@ -34,7 +34,7 @@ export default async function Products({ searchParams }: { searchParams: Promise
               <span className="flex min-w-0 flex-1 flex-col gap-1 lg:flex-row lg:items-center lg:gap-6">
                 <span className="flex min-w-0 flex-col lg:w-72">
                   <span className="truncate font-display text-xl">{p.name}</span>
-                  <span className="text-xs text-muted">{CATEGORY_LABEL[p.category]}{p.badge ? ` · ${p.badge}` : ''}</span>
+                  <span className="text-xs text-muted">{[p.brand?.name, p.category?.name ?? 'No category', p.badge].filter(Boolean).join(' · ')}</span>
                 </span>
                 <span className="text-sm tabular-nums lg:w-28">{ksh(p.price)}</span>
                 <span className="text-xs text-muted lg:w-40">{p.variants.length} variants · {stock} in stock</span>

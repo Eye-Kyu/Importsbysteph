@@ -38,7 +38,38 @@ export const orderStatusEnum = pgEnum('order_status', [
 ])
 export const paymentMethodEnum = pgEnum('payment_method', ['MPESA', 'CARD', 'CASH'])
 
-export type Category = (typeof categoryEnum.enumValues)[number]
+/** The old fixed categories; kept only for the legacy column below. */
+export type LegacyCategory = (typeof categoryEnum.enumValues)[number]
+
+/** How the store treats a category: Lip Match uses colour and liner; bundles get their own homepage row. */
+export const CATEGORY_TYPES = ['colour', 'liner', 'care', 'bundle', 'other'] as const
+export type CategoryType = (typeof CATEGORY_TYPES)[number]
+
+export const categories = pgTable('categories', {
+  id: id(),
+  slug: text('slug').notNull().unique(),
+  name: text('name').notNull(),
+  /** Intro on the Shop page */
+  description: text('description'),
+  /** Short line under the homepage circle, e.g. “Glass shine” */
+  tagline: text('tagline'),
+  /** Homepage circle photo; falls back to a product photo */
+  image: text('image'),
+  showOnHome: boolean('show_on_home').notNull().default(true),
+  type: text('type').$type<CategoryType>().notNull().default('other'),
+  sortOrder: integer('sort_order').notNull().default(0),
+  createdAt: createdAt(),
+})
+
+export const brands = pgTable('brands', {
+  id: id(),
+  slug: text('slug').notNull().unique(),
+  name: text('name').notNull(),
+  logo: text('logo'),
+  description: text('description'),
+  sortOrder: integer('sort_order').notNull().default(0),
+  createdAt: createdAt(),
+})
 export type OrderStatus = (typeof orderStatusEnum.enumValues)[number]
 
 export const products = pgTable(
@@ -47,7 +78,10 @@ export const products = pgTable(
     id: id(),
     slug: text('slug').notNull().unique(),
     name: text('name').notNull(),
-    category: categoryEnum('category').notNull(),
+    /** Old fixed category, no longer written. Kept so the switch-over is safe; drop in a later release. */
+    legacyCategory: categoryEnum('category'),
+    categoryId: text('category_id').references(() => categories.id, { onDelete: 'set null' }),
+    brandId: text('brand_id').references(() => brands.id, { onDelete: 'set null' }),
     subtitle: text('subtitle'),
     description: text('description').notNull(),
     price: integer('price').notNull(), // KSh, whole shillings
@@ -70,7 +104,7 @@ export const products = pgTable(
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
-  (t) => [index('products_category_idx').on(t.category, t.active)],
+  (t) => [index('products_category_idx').on(t.categoryId, t.active), index('products_brand_idx').on(t.brandId)],
 )
 
 export const variants = pgTable(
@@ -86,6 +120,8 @@ export const variants = pgTable(
     sku: text('sku').notNull().unique(),
     stock: integer('stock').notNull().default(0),
     price: integer('price'), // overrides product price (mini vs full size)
+    /** Photo of this shade; every size row of the same shade carries the same one. */
+    image: text('image'),
     sortOrder: integer('sort_order').notNull().default(0),
   },
   (t) => [index('variants_product_idx').on(t.productId)],
@@ -181,6 +217,8 @@ export const orders = pgTable(
     paymentMethod: paymentMethodEnum('payment_method').notNull().default('MPESA'),
     /** ONLINE = checkout on the store; IN_STORE = sold in person, recorded from the admin. */
     channel: text('channel').$type<'ONLINE' | 'IN_STORE'>().notNull().default('ONLINE'),
+    /** Answer to “Where did you hear about us?” (optional). */
+    heardFrom: text('heard_from'),
     status: orderStatusEnum('status').notNull().default('PENDING_PAYMENT'),
     mpesaCheckoutRequestId: text('mpesa_checkout_request_id'),
     mpesaMerchantRequestId: text('mpesa_merchant_request_id'),
@@ -270,7 +308,11 @@ export const settings = pgTable('settings', {
 
 /* ─── Relations (for db.query.*) ─────────────────────────── */
 
-export const productsRelations = relations(products, ({ many }) => ({
+export const categoriesRelations = relations(categories, ({ many }) => ({ products: many(products) }))
+export const brandsRelations = relations(brands, ({ many }) => ({ products: many(products) }))
+export const productsRelations = relations(products, ({ one, many }) => ({
+  category: one(categories, { fields: [products.categoryId], references: [categories.id] }),
+  brand: one(brands, { fields: [products.brandId], references: [brands.id] }),
   variants: many(variants),
   pairings: many(pairings, { relationName: 'from' }),
   reviews: many(reviews),
@@ -306,6 +348,8 @@ export const reviewsRelations = relations(reviews, ({ one }) => ({
 }))
 
 export type Product = typeof products.$inferSelect
+export type Category = typeof categories.$inferSelect
+export type Brand = typeof brands.$inferSelect
 export type Variant = typeof variants.$inferSelect
 export type Campaign = typeof campaigns.$inferSelect
 export type Order = typeof orders.$inferSelect

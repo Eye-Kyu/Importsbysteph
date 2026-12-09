@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { and, asc, count, desc, gte, inArray, lte, sum, eq } from 'drizzle-orm'
+import { and, asc, count, desc, gte, inArray, isNotNull, lte, sum, eq } from 'drizzle-orm'
 import { db, schema } from '@/db'
 import { PageHead } from '@/components/admin/AdminShell'
 import { StatusPill } from '@/components/admin/ui'
@@ -18,7 +18,7 @@ export default async function Overview() {
   const today = new Date(Date.UTC(eat.getUTCFullYear(), eat.getUTCMonth(), eat.getUTCDate()) - 3 * 3600e3)
   const week = new Date(today.getTime() - 6 * 86400e3)
 
-  const [[todayStats], [weekStats], [awaiting], low, recent, [subs], campaign] = await Promise.all([
+  const [[todayStats], [weekStats], [awaiting], low, recent, [subs], campaign, heard] = await Promise.all([
     db.select({ total: sum(s.orders.total), n: count() }).from(s.orders).where(and(inArray(s.orders.status, [...PAIDISH]), gte(s.orders.paidAt, today))),
     db.select({ total: sum(s.orders.total), n: count() }).from(s.orders).where(and(inArray(s.orders.status, [...PAIDISH]), gte(s.orders.paidAt, week))),
     db.select({ n: count() }).from(s.orders).where(inArray(s.orders.status, ['PAID', 'PROCESSING'])),
@@ -31,7 +31,14 @@ export default async function Overview() {
     db.query.orders.findMany({ orderBy: [desc(s.orders.createdAt)], limit: 6, with: { items: true } }),
     db.select({ n: count() }).from(s.subscribers),
     getActiveCampaign(),
+    db
+      .select({ source: s.orders.heardFrom, n: count() })
+      .from(s.orders)
+      .where(and(inArray(s.orders.status, [...PAIDISH]), isNotNull(s.orders.heardFrom)))
+      .groupBy(s.orders.heardFrom)
+      .orderBy(desc(count())),
   ])
+  const heardTotal = heard.reduce((n, h) => n + h.n, 0)
   const lowActive = low.filter((v) => v.product.active)
 
   const kpis = [
@@ -117,6 +124,31 @@ export default async function Overview() {
           )}
         </section>
       </div>
+
+      <section className="mt-6 border border-line bg-card p-5 md:p-6">
+        <div className="mb-4 flex items-center justify-between gap-3">
+          <h2 className="font-display text-2xl">Where clients hear about us</h2>
+          <span className="text-xs text-muted">{heardTotal} paid sale{heardTotal === 1 ? '' : 's'} answered</span>
+        </div>
+        {heard.length === 0 ? (
+          <p className="py-6 text-sm text-muted">No answers yet. They come from checkout and from walk-in sales you record.</p>
+        ) : (
+          <ul className="flex flex-col gap-3">
+            {heard.map((h) => {
+              const pct = Math.round((h.n / heardTotal) * 100)
+              return (
+                <li key={h.source} className="grid grid-cols-[minmax(0,11rem)_1fr_auto] items-center gap-3 text-sm">
+                  <span className="truncate">{h.source}</span>
+                  <span className="h-2 overflow-hidden bg-soft">
+                    <span className="block h-full bg-accent" style={{ width: `${pct}%` }} />
+                  </span>
+                  <span className="tabular-nums text-muted">{h.n} · {pct}%</span>
+                </li>
+              )
+            })}
+          </ul>
+        )}
+      </section>
     </>
   )
 }

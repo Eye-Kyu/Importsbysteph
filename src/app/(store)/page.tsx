@@ -8,35 +8,32 @@ import { Hero } from '@/components/store/Hero'
 import { ProductCard } from '@/components/store/ProductCard'
 import { Media } from '@/components/ui/Media'
 import { Stories } from '@/components/store/Stories'
-import { getActiveCampaign, getProducts, getStories } from '@/lib/queries'
+import { getActiveCampaign, getCategories, getCategoryStats, getProducts, getStories } from '@/lib/queries'
 import { getSettings } from '@/lib/settings'
 import { ksh } from '@/lib/format'
 
 export const dynamic = 'force-dynamic'
 
-const CATEGORIES = [
-  { href: '/shop/lipstick', cat: 'LIPSTICK', name: 'Lipsticks', benefit: 'Bold colour', from: 1200, shot: 'Lipstick bullets in a row, lilac backdrop' },
-  { href: '/shop/lip-gloss', cat: 'LIP_GLOSS', name: 'Gloss', benefit: 'Glass shine', from: 900, shot: 'Gloss wands dripping, macro' },
-  { href: '/shop/lip-liner', cat: 'LIP_LINER', name: 'Liners', benefit: 'Define', from: 600, shot: 'Liner pencils fanned out' },
-  { href: '/shop/lip-care', cat: 'LIP_CARE', name: 'Lip Care', benefit: 'Nourish', from: 700, shot: 'Scrub, mask and balm on white' },
-  { href: '/shop/bundles', cat: 'BUNDLE', name: 'Bundles', benefit: 'Save more', from: 1400, shot: 'Liner + gloss duo flat-lay' },
-]
-
 export default async function Home() {
-  const [campaign, settings, newIn, bestsellers, bundles, stories, covers] = await Promise.all([
+  const [campaign, settings, newIn, bestsellers, bundles, stories, covers, categories, stats] = await Promise.all([
     getActiveCampaign(),
     getSettings(),
     getProducts({ sort: 'new', limit: 8 }),
     getProducts({ limit: 8 }),
-    getProducts({ category: 'BUNDLE', limit: 3 }),
+    getProducts({ type: 'bundle', limit: 3 }),
     getStories(),
     // Cover photos for the category circles: featured products first.
     db
-      .select({ category: schema.products.category, images: schema.products.images })
+      .select({ category: schema.products.categoryId, images: schema.products.images })
       .from(schema.products)
       .where(eq(schema.products.active, true))
       .orderBy(desc(schema.products.featured), asc(schema.products.sortOrder)),
+    getCategories(),
+    getCategoryStats(),
   ])
+  // Homepage circles: categories the owner switched on that have something to sell.
+  const bundlesHref = `/shop/${categories.find((c) => c.type === 'bundle')?.slug ?? ''}`.replace(/\/$/, '')
+  const circles = categories.filter((c) => c.showOnHome && stats.has(c.id))
   const coverOf = (cat: string) => covers.find((c) => c.category === cat && c.images.length)?.images[0] ?? null
   const feature = campaign?.items[0] ?? newIn[0] ?? null
   const reviews = await db.query.reviews.findMany({
@@ -47,7 +44,7 @@ export default async function Home() {
   })
   const showStock = campaign?.showStockNudges ?? true
   const arrivals = (campaign?.items.length ? [...campaign.items, ...newIn.filter((p) => !campaign.items.find((c) => c.id === p.id))] : newIn).slice(0, 8)
-  const faves = bestsellers.filter((p) => p.category !== 'BUNDLE').slice(0, 3)
+  const faves = bestsellers.filter((p) => p.type !== 'bundle').slice(0, 3)
   const cutoff = settings.sameDayCutoffHour > 12 ? `${settings.sameDayCutoffHour - 12} pm` : `${settings.sameDayCutoffHour} am`
 
   return (
@@ -79,17 +76,20 @@ export default async function Home() {
       {/* Stories — new batches, bestsellers, featured picks and promos */}
       <Stories groups={stories} />
 
-      {/* Categories — swipe on phones, five-up on desktop */}
+      {/* Categories (from Admin › Categories) — swipe on phones, a row on desktop */}
       <section aria-label="Shop by category" className="py-16 md:py-24">
-        <div className="container-lux rail no-scrollbar -mb-4 flex snap-x snap-mandatory gap-3 overflow-x-auto pb-4 md:grid md:grid-cols-5 md:gap-4 md:overflow-visible">
-          {CATEGORIES.map((c, i) => (
-            <Reveal key={c.name} delay={i * 0.08} className="w-[44%] shrink-0 snap-start xs:w-[36%] md:w-auto">
-              <Link href={c.href} className="zoom-host group flex flex-col gap-3" data-cursor="Shop">
-                <Media src={coverOf(c.cat)} alt={c.name} label={c.shot} className="aspect-square rounded-full" sizes="(min-width: 768px) 20vw, 44vw" />
+        <div
+          className="container-lux rail no-scrollbar -mb-4 flex snap-x snap-mandatory gap-3 overflow-x-auto pb-4 md:grid md:gap-4 md:overflow-visible"
+          style={{ gridTemplateColumns: `repeat(${Math.min(Math.max(circles.length, 1), 6)}, minmax(0, 1fr))` }}
+        >
+          {circles.map((c, i) => (
+            <Reveal key={c.id} delay={i * 0.08} className="w-[44%] shrink-0 snap-start xs:w-[36%] md:w-auto">
+              <Link href={`/shop/${c.slug}`} className="zoom-host group flex flex-col gap-3" data-cursor="Shop">
+                <Media src={c.image ?? coverOf(c.id)} alt={c.name} label={c.name} className="aspect-square rounded-full" sizes="(min-width: 768px) 20vw, 44vw" />
                 <span className="flex flex-col items-center gap-0.5 text-center">
                   <span className="font-display text-xl md:text-2xl">{c.name}</span>
-                  <span className="eyebrow text-accent-text">{c.benefit}</span>
-                  <span className="text-xs text-muted">From {ksh(c.from)}</span>
+                  {c.tagline && <span className="eyebrow text-accent-text">{c.tagline}</span>}
+                  <span className="text-xs text-muted">From {ksh(stats.get(c.id)!.from)}</span>
                 </span>
               </Link>
             </Reveal>
@@ -179,7 +179,7 @@ export default async function Home() {
                 Better <em>together</em>
               </h2>
             </Reveal>
-            <Link href="/shop/bundles" className="link-underline eyebrow">
+            <Link href={bundlesHref} className="link-underline eyebrow">
               All bundles
             </Link>
           </div>

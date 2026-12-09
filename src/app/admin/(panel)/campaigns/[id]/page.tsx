@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { asc, eq } from 'drizzle-orm'
 import { db, schema } from '@/db'
+import { getPickItems } from '@/lib/queries'
 import { deleteCampaign } from '@/app/admin/actions'
 import { PageHead } from '@/components/admin/AdminShell'
 import { CampaignForm } from '@/components/admin/CampaignForm'
@@ -12,7 +13,7 @@ export default async function EditCampaign({ params }: { params: Promise<{ id: s
   const { id } = await params
   const [c, all, looks] = await Promise.all([
     db.query.campaigns.findFirst({ where: eq(schema.campaigns.id, id), with: { products: { orderBy: [asc(schema.campaignProducts.sortOrder)] } } }),
-    db.select({ id: schema.products.id, name: schema.products.name, category: schema.products.category }).from(schema.products).where(eq(schema.products.active, true)).orderBy(asc(schema.products.name)),
+    getPickItems(true),
     db.select({ id: schema.looks.id, title: schema.looks.title }).from(schema.looks),
   ])
   if (!c) notFound()

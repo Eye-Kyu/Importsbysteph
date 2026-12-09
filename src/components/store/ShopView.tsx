@@ -3,40 +3,90 @@ import clsx from 'clsx'
 import { Reveal } from '@/components/motion/Reveal'
 import { ProductCard } from './ProductCard'
 import { SortSelect } from './SortSelect'
-import { getActiveCampaign, getProducts } from '@/lib/queries'
+import { getActiveCampaign, getBrands, getCategories, getProducts } from '@/lib/queries'
 import { getSettings } from '@/lib/settings'
-import type { Category } from '@/db/schema'
+import type { Brand, Category } from '@/db/schema'
 
-const CHIPS = [
-  { href: '/shop', label: 'All', cat: undefined },
-  { href: '/shop/lipstick', label: 'Lipsticks', cat: 'LIPSTICK' },
-  { href: '/shop/lip-gloss', label: 'Gloss', cat: 'LIP_GLOSS' },
-  { href: '/shop/lip-liner', label: 'Liners', cat: 'LIP_LINER' },
-  { href: '/shop/lip-oil', label: 'Lip Oils', cat: 'LIP_OIL' },
-  { href: '/shop/lip-care', label: 'Lip Care', cat: 'LIP_CARE' },
-  { href: '/shop/bundles', label: 'Bundles', cat: 'BUNDLE' },
-] as const
+const ALL_INTRO = { title: 'All things', italic: 'lips', body: 'Lipsticks, glosses, liners and lip care — imported, authentic and swatched on real skin tones.' }
 
-const INTRO: Record<string, { title: string; italic: string; body: string }> = {
-  ALL: { title: 'All things', italic: 'lips', body: 'Lipsticks, glosses, liners and lip care — imported, authentic and swatched on real skin tones.' },
-  LIPSTICK: { title: 'Lip', italic: 'sticks', body: 'Velvet mattes and creamy satins, in nudes made for melanin and reds that mean business.' },
-  LIP_GLOSS: { title: 'Lip', italic: 'gloss', body: 'Glass shine, juicy shimmer and never sticky. Wear alone or over your favourite liner.' },
-  LIP_LINER: { title: 'Lip', italic: 'liners', body: 'Creamy, long-wear liners to define, overline and make any gloss a whole look.' },
-  LIP_OIL: { title: 'Lip', italic: 'oils', body: 'Tinted, nourishing oils that leave a soft, glossy flush.' },
-  LIP_CARE: { title: 'Lip', italic: 'care', body: 'Scrubs, masks and balms for soft, smooth lips under every look.' },
-  BUNDLE: { title: 'Better', italic: 'together', body: 'Liner + gloss combos and sets, priced to save you more than buying alone.' },
+/** “Lip Gloss” → “Lip” + italic “Gloss”; a single word is all italic. */
+function splitTitle(name: string) {
+  const words = name.trim().split(/\s+/)
+  return words.length > 1 ? { title: words.slice(0, -1).join(' '), italic: words.at(-1)! } : { title: '', italic: name }
 }
 
-export async function ShopView({ category, sort, q }: { category?: Category; sort?: string; q?: string }) {
-  const [items, settings, campaign] = await Promise.all([
-    getProducts({ category, sort: sort as 'new' | 'price-asc' | 'price-desc' | undefined, q }),
+function href(path: string, params: Record<string, string | undefined>) {
+  const q = new URLSearchParams(Object.entries(params).filter((e): e is [string, string] => !!e[1])).toString()
+  return q ? `${path}?${q}` : path
+}
+
+function Chip({ to, on, children }: { to: string; on: boolean; children: React.ReactNode }) {
+  return (
+    <Link
+      href={to}
+      aria-current={on ? 'page' : undefined}
+      className={clsx(
+        'flex h-10 shrink-0 items-center rounded-full border px-4 text-[12px] uppercase tracking-[0.12em] transition-colors duration-300',
+        on ? 'border-ink bg-ink text-bg' : 'border-line hover:border-ink',
+      )}
+    >
+      {children}
+    </Link>
+  )
+}
+
+/**
+ * The product grid behind /shop, /shop/[category] and /brand/[slug].
+ * On a brand page the category chips stay within that brand; elsewhere a brand row filters by brand.
+ */
+export async function ShopView({
+  category,
+  brand,
+  brandPage,
+  sort,
+  q,
+}: {
+  category?: Category
+  brand?: Brand
+  /** True on /brand/[slug]: the brand is fixed and the chips are its categories. */
+  brandPage?: boolean
+  sort?: string
+  q?: string
+}) {
+  const [items, settings, campaign, categories, brands] = await Promise.all([
+    getProducts({ categoryId: category?.id, brandId: brand?.id, sort: sort as 'new' | 'price-asc' | 'price-desc' | undefined, q }),
     getSettings(),
     getActiveCampaign(),
+    getCategories(),
+    brandPage ? Promise.resolve([]) : getBrands(),
   ])
-  const intro = INTRO[category ?? 'ALL'] ?? INTRO.ALL
+
+  // On a brand page, only offer the categories this brand actually has.
+  let chipCats = categories
+  if (brandPage && brand) {
+    const has = new Set((await getProducts({ brandId: brand.id })).map((p) => p.categoryId))
+    chipCats = categories.filter((c) => has.has(c.id))
+  }
+  const base = brandPage && brand ? `/brand/${brand.slug}` : '/shop'
+  const catHref = (c?: Category) =>
+    brandPage ? href(base, { category: c?.slug, sort }) : href(c ? `/shop/${c.slug}` : '/shop', { brand: brand?.slug, sort })
+  const brandHref = (b?: Brand) => href(category ? `/shop/${category.slug}` : '/shop', { brand: b?.slug, sort, q })
+
+  const intro =
+    brandPage && brand
+      ? { ...splitTitle(brand.name), body: brand.description ?? '' }
+      : category
+        ? { ...splitTitle(category.name), body: category.description ?? '' }
+        : ALL_INTRO
+
   return (
     <div className="container-lux pb-24 pt-8 md:pt-14">
       <header className="mb-8 flex flex-col gap-4 md:mb-12">
+        {brandPage && brand?.logo && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={brand.logo} alt="" className="h-14 w-auto self-start object-contain" />
+        )}
+        {brandPage && <span className="eyebrow text-accent-text">The brand</span>}
         <h1 className="font-display text-[clamp(48px,9vw,88px)] leading-[0.95]">
           {q ? (
             <>
@@ -48,32 +98,35 @@ export async function ShopView({ category, sort, q }: { category?: Category; sor
             </>
           )}
         </h1>
-        {!q && <p className="max-w-lg font-light text-muted">{intro.body}</p>}
+        {!q && intro.body && <p className="max-w-lg font-light text-muted">{intro.body}</p>}
       </header>
 
-      <div className="sticky top-16 z-30 -mx-5 mb-8 flex items-center justify-between gap-4 border-y border-line bg-bg/90 px-5 py-3 backdrop-blur-lg md:top-20 md:mx-0 md:px-0">
-        <nav aria-label="Categories" className="no-scrollbar flex gap-2 overflow-x-auto">
-          {CHIPS.map((c) => {
-            const on = c.cat === category
-            return (
-              <Link
-                key={c.href}
-                href={c.href}
-                aria-current={on ? 'page' : undefined}
-                className={clsx(
-                  'flex h-10 shrink-0 items-center rounded-full border px-4 text-[12px] uppercase tracking-[0.12em] transition-colors duration-300',
-                  on ? 'border-ink bg-ink text-bg' : 'border-line hover:border-ink',
-                )}
-              >
-                {c.label}
-              </Link>
-            )
-          })}
-        </nav>
-        <div className="flex shrink-0 items-center gap-4">
-          <span className="hidden text-[13px] text-muted md:inline">{items.length} products</span>
-          <SortSelect value={sort ?? ''} />
+      <div className="sticky top-16 z-30 -mx-5 mb-8 flex flex-col gap-3 border-y border-line bg-bg/90 px-5 py-3 backdrop-blur-lg md:top-20 md:mx-0 md:px-0">
+        <div className="flex items-center justify-between gap-4">
+          <nav aria-label="Categories" className="no-scrollbar flex gap-2 overflow-x-auto">
+            <Chip to={catHref()} on={!category}>All</Chip>
+            {chipCats.map((c) => (
+              <Chip key={c.id} to={catHref(c)} on={c.id === category?.id}>
+                {c.name}
+              </Chip>
+            ))}
+          </nav>
+          <div className="flex shrink-0 items-center gap-4">
+            <span className="hidden text-[13px] text-muted md:inline">{items.length} products</span>
+            <SortSelect value={sort ?? ''} />
+          </div>
         </div>
+        {brands.length > 0 && (
+          <nav aria-label="Brands" className="no-scrollbar flex items-center gap-2 overflow-x-auto">
+            <span className="eyebrow shrink-0 pr-1 text-muted">Brand</span>
+            <Chip to={brandHref()} on={!brand}>All</Chip>
+            {brands.map((b) => (
+              <Chip key={b.id} to={brandHref(b)} on={b.id === brand?.id}>
+                {b.name}
+              </Chip>
+            ))}
+          </nav>
+        )}
       </div>
 
       {items.length === 0 ? (

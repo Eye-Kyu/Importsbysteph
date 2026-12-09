@@ -11,21 +11,18 @@ import { SocialRow, type SocialLinks } from '@/components/ui/Social'
 import { cartCount, useCart } from '@/store/cart'
 import { useWishlist } from '@/store/wishlist'
 
-const NAV = [
-  { href: '/shop?sort=new', label: 'New In' },
-  { href: '/shop/lipstick', label: 'Lipsticks' },
-  { href: '/shop/lip-gloss', label: 'Gloss' },
-  { href: '/shop/lip-liner', label: 'Liners' },
-  { href: '/shop/lip-care', label: 'Lip Care' },
-  { href: '/shop/bundles', label: 'Bundles' },
-  { href: '/lip-match', label: 'Lip Match' },
-]
+export type NavCategory = { name: string; slug: string }
 
 /** Logo scale once the page is scrolled and it has docked top-left. */
 const DOCKED = 0.74
 const SPRING = { type: 'spring', stiffness: 260, damping: 34, mass: 0.9 } as const
 
-export function Header({ announcement, socials }: { announcement: string; socials: SocialLinks }) {
+export function Header({ announcement, socials, categories }: { announcement: string; socials: SocialLinks; categories: NavCategory[] }) {
+  const NAV = [
+    { href: '/shop?sort=new', label: 'New In' },
+    ...categories.map((c) => ({ href: `/shop/${c.slug}`, label: c.name })),
+    { href: '/lip-match', label: 'Lip Match' },
+  ]
   const pathname = usePathname()
   const [menu, setMenu] = useState(false)
   const [search, setSearch] = useState(false)

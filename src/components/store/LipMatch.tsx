@@ -48,14 +48,14 @@ function findMatch(products: CardProduct[], a: Required<Answers>): Match | null 
   const families = wantedFamilies(a.vibe, a.depth)
   let best: { product: CardProduct; shade: CardProduct['options'][number]; score: number } | null = null
   for (const p of products) {
-    if (p.category === 'LIP_LINER') continue
+    if (p.type === 'liner') continue
     for (const o of p.options) {
       const score = scoreShade({ hex: o.colourHex, stock: o.stock, finish: p.finish, families, depth: a.depth, finishPick: a.finish })
       if (!best || score > best.score) best = { product: p, shade: o, score }
     }
   }
   if (!best || best.score === -Infinity) return null
-  const liners = products.filter((p) => p.category === 'LIP_LINER')
+  const liners = products.filter((p) => p.type === 'liner')
   let liner: Match['liner']
   for (const l of liners) {
     const shade = closest(best.shade.colourHex, l.options.filter((o) => o.stock > 0))

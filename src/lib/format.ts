@@ -11,26 +11,6 @@ export function normalizePhone(input: string): string | null {
 
 export const prettyPhone = (p: string) => (p.startsWith('254') ? '0' + p.slice(3) : p)
 
-export const CATEGORY_LABEL: Record<string, string> = {
-  LIPSTICK: 'Lipsticks',
-  LIP_GLOSS: 'Lip Gloss',
-  LIP_LINER: 'Lip Liners',
-  LIP_OIL: 'Lip Oils',
-  LIP_CARE: 'Lip Care',
-  BUNDLE: 'Bundles',
-}
-
-export const CATEGORY_SLUG: Record<string, string> = {
-  lipstick: 'LIPSTICK',
-  'lip-gloss': 'LIP_GLOSS',
-  'lip-liner': 'LIP_LINER',
-  'lip-oil': 'LIP_OIL',
-  'lip-care': 'LIP_CARE',
-  bundles: 'BUNDLE',
-}
-
-export const SLUG_OF: Record<string, string> = Object.fromEntries(Object.entries(CATEGORY_SLUG).map(([k, v]) => [v, k]))
-
 export const FINISH_LABEL: Record<string, string> = {
   matte: 'Matte',
   satin: 'Satin',
@@ -50,3 +30,23 @@ export function slugify(s: string) {
 
 /** Uploaded videos: local /media/*.mp4 or Cloudinary …/video/upload/… */
 export const isVideoUrl = (u: string) => /\.(mp4|webm|mov)(\?|#|$)/i.test(u) || /\/video\/upload\//.test(u)
+
+/** Answers to “Where did you hear about us?”, at checkout and on walk-in sales. */
+export const HEARD_FROM = [
+  'Instagram',
+  'TikTok',
+  'Word of mouth / a friend',
+  'Internet search (Google)',
+  'Facebook',
+  'Walked past / saw the shop',
+] as const
+export const HEARD_OTHER = 'Other'
+
+/** Category types, as the admin sees them. Keys match CATEGORY_TYPES in the schema. */
+export const CATEGORY_TYPE_LABEL: Record<string, string> = {
+  colour: 'Lip colour: lipstick, gloss, oil (used by Lip Match)',
+  liner: 'Lip liner (paired by Lip Match)',
+  care: 'Lip care (not in Lip Match)',
+  bundle: 'Bundle / set (shown in “Better together”)',
+  other: 'Other: face, eyes, tools… (not in Lip Match)',
+}

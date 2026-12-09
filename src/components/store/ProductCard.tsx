@@ -63,7 +63,7 @@ export function ProductCard({
           <Media
             src={p.image}
             alt={p.name}
-            label={p.category === 'BUNDLE' ? 'The set, flat-lay on white' : 'Product on white + swatch'}
+            label={p.type === 'bundle' ? 'The set, flat-lay on white' : 'Product on white + swatch'}
             className="aspect-[4/5] w-full rounded-2xl"
             priority={priority}
             sizes="(min-width: 1024px) 25vw, (min-width: 640px) 45vw, 70vw"
@@ -144,6 +144,11 @@ export function ProductCard({
       </div>
 
       <div className="flex flex-col gap-1">
+        {p.brand && (
+          <Link href={`/brand/${p.brand.slug}`} className="eyebrow self-start text-[10px] text-accent-text hover:underline">
+            {p.brand.name}
+          </Link>
+        )}
         <div className="flex items-baseline justify-between gap-3">
           <Link href={`/product/${p.slug}`} className="font-display text-lg leading-tight md:text-[22px]">
             {p.name}

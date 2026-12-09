@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
 import clsx from 'clsx'
-import { ksh, normalizePhone } from '@/lib/format'
+import { HEARD_FROM, HEARD_OTHER, ksh, normalizePhone } from '@/lib/format'
 import type { DeliveryOption } from '@/lib/settings'
 import { cartSubtotal, useCart } from '@/store/cart'
 
@@ -22,6 +22,8 @@ export function CheckoutForm({ delivery, cutoffHour, card }: { delivery: Deliver
   const [address, setAddress] = useState('')
   const [gift, setGift] = useState(false)
   const [giftNote, setGiftNote] = useState('')
+  const [heard, setHeard] = useState('')
+  const [heardOther, setHeardOther] = useState('')
   const [pay, setPay] = useState<'MPESA' | 'CARD'>('MPESA')
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState(false)
@@ -74,6 +76,7 @@ export function CheckoutForm({ delivery, cutoffHour, card }: { delivery: Deliver
         address,
         giftWrap: gift,
         giftNote: gift ? giftNote : undefined,
+        heardFrom: (heard === HEARD_OTHER ? heardOther.trim() || HEARD_OTHER : heard) || undefined,
         payment: pay,
         items: items.map((i) => ({ variantId: i.variantId, qty: i.qty })),
       }),
@@ -254,6 +257,44 @@ export function CheckoutForm({ delivery, cutoffHour, card }: { delivery: Deliver
               <input id="email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} className="field" aria-invalid={!!errors.email} />
             </Field>
             <p className="text-[13px] text-muted">No account needed.</p>
+            <div role="group" aria-labelledby="heard-label" className="mt-2 flex flex-col gap-3">
+              <span id="heard-label" className="text-[13px] text-muted">
+                How did you hear about us? <span className="opacity-70">(optional)</span>
+              </span>
+              <div className="flex flex-wrap gap-2">
+                {[...HEARD_FROM, HEARD_OTHER].map((h) => {
+                  const on = heard === h
+                  return (
+                    <button
+                      key={h}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => setHeard(on ? '' : h)}
+                      className={clsx(
+                        'min-h-10 rounded-full border px-4 text-[13px] transition-colors duration-300',
+                        on ? 'border-ink bg-ink text-bg' : 'border-line hover:border-ink/50',
+                      )}
+                    >
+                      {h}
+                    </button>
+                  )
+                })}
+              </div>
+              <AnimatePresence initial={false}>
+                {heard === HEARD_OTHER && (
+                  <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
+                    <input
+                      aria-label="Where did you hear about us?"
+                      maxLength={60}
+                      placeholder="Tell us where"
+                      value={heardOther}
+                      onChange={(e) => setHeardOther(e.target.value)}
+                      className="field"
+                    />
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
           </fieldset>
 
           <fieldset className="flex flex-col gap-3">

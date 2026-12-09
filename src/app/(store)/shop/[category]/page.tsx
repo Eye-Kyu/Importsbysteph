@@ -1,15 +1,14 @@
 import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
 import { ShopView } from '@/components/store/ShopView'
-import { CATEGORY_LABEL, CATEGORY_SLUG } from '@/lib/format'
-import type { Category } from '@/db/schema'
+import { getBrandBySlug, getCategoryBySlug } from '@/lib/queries'
 
 export const dynamic = 'force-dynamic'
 
 export async function generateMetadata({ params }: { params: Promise<{ category: string }> }) {
   const { category } = await params
-  const c = CATEGORY_SLUG[category]
-  return { title: c ? CATEGORY_LABEL[c] : 'Shop' }
+  const c = await getCategoryBySlug(category)
+  return { title: c?.name ?? 'Shop', description: c?.description ?? undefined }
 }
 
 export default async function CategoryPage({
@@ -17,15 +16,15 @@ export default async function CategoryPage({
   searchParams,
 }: {
   params: Promise<{ category: string }>
-  searchParams: Promise<{ sort?: string }>
+  searchParams: Promise<{ sort?: string; brand?: string }>
 }) {
   const { category } = await params
-  const c = CATEGORY_SLUG[category] as Category | undefined
+  const { sort, brand } = await searchParams
+  const [c, b] = await Promise.all([getCategoryBySlug(category), brand ? getBrandBySlug(brand) : undefined])
   if (!c) notFound()
-  const { sort } = await searchParams
   return (
     <Suspense>
-      <ShopView category={c} sort={sort} />
+      <ShopView category={c} brand={b} sort={sort} />
     </Suspense>
   )
 }

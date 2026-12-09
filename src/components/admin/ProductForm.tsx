@@ -3,17 +3,29 @@ import { AnimatePresence, motion } from 'motion/react'
 import { Plus, Trash2, Wand2 } from 'lucide-react'
 import { useState } from 'react'
 import { saveProduct } from '@/app/admin/actions'
-import { ActionNotice, Field, GalleryField, ProductPicker, SubmitButton, Toggle, useAction, type PickItem } from './ui'
-import type { Product, Variant } from '@/db/schema'
+import { ActionNotice, Field, GalleryField, ImageField, ProductPicker, SubmitButton, Toggle, useAction, type PickItem } from './ui'
+import Link from 'next/link'
+import type { Brand, Category, Product, Variant } from '@/db/schema'
 
-type Row = { key: string; id?: string; colour: string; colourHex: string; size: string; sku: string; stock: number; price: number | null }
+type Row = { key: string; id?: string; colour: string; colourHex: string; size: string; sku: string; stock: number; price: number | null; image: string | null }
 const k = () => Math.random().toString(36).slice(2)
 
-export function ProductForm({ product, all, pairings }: { product?: Product & { variants: Variant[] }; all: PickItem[]; pairings: string[] }) {
+export function ProductForm({
+  product,
+  all,
+  pairings,
+  categories,
+  brands,
+}: {
+  product?: Product & { variants: Variant[] }
+  all: PickItem[]
+  pairings: string[]
+  categories: Category[]
+  brands: Brand[]
+}) {
   const [state, action] = useAction(saveProduct)
-  const [category, setCategory] = useState(product?.category ?? 'LIP_GLOSS')
   const [rows, setRows] = useState<Row[]>(
-    product?.variants.sort((a, b) => a.sortOrder - b.sortOrder).map((v) => ({ key: v.id, id: v.id, colour: v.colour, colourHex: v.colourHex, size: v.size, sku: v.sku, stock: v.stock, price: v.price })) ?? [],
+    product?.variants.sort((a, b) => a.sortOrder - b.sortOrder).map((v) => ({ key: v.id, id: v.id, colour: v.colour, colourHex: v.colourHex, size: v.size, sku: v.sku, stock: v.stock, price: v.price, image: v.image })) ?? [],
   )
   const [genColours, setGenColours] = useState('')
   const [genSizes, setGenSizes] = useState('Full size')
@@ -24,10 +36,15 @@ export function ProductForm({ product, all, pairings }: { product?: Product & { 
     const add: Row[] = []
     for (const c of cs.length ? cs : ['Default'])
       for (const sz of ss.length ? ss : ['One size'])
-        if (!rows.find((r) => r.colour === c && r.size === sz)) add.push({ key: k(), colour: c, colourHex: '#C86FE6', size: sz, sku: '', stock: 0, price: null })
+        if (!rows.find((r) => r.colour === c && r.size === sz)) add.push({ key: k(), colour: c, colourHex: '#C86FE6', size: sz, sku: '', stock: 0, price: null, image: rows.find((r) => r.colour === c)?.image ?? null })
     setRows((r) => [...r, ...add])
   }
   const upd = (key: string, patch: Partial<Row>) => setRows((r) => r.map((x) => (x.key === key ? { ...x, ...patch } : x)))
+  // One photo per shade: every size row of that shade carries it.
+  const setShadeImage = (colour: string, url: string) =>
+    setRows((r) => (r.some((x) => x.colour === colour && (x.image ?? '') !== url) ? r.map((x) => (x.colour === colour ? { ...x, image: url || null } : x)) : r))
+  const shades: { name: string; hex: string; image: string | null }[] = []
+  for (const r of rows) if (r.colour.trim() && !shades.find((x) => x.name === r.colour)) shades.push({ name: r.colour, hex: r.colourHex, image: r.image })
 
   return (
     <form action={action} className="flex flex-col gap-6">
@@ -40,16 +57,28 @@ export function ProductForm({ product, all, pairings }: { product?: Product & { 
           <h2 className="font-display text-2xl">The product</h2>
           <div className="grid gap-4 md:grid-cols-2">
             <Field label="Name"><input name="name" required defaultValue={product?.name} className="field" /></Field>
-            <Field label="Category">
-              <select name="category" value={category} onChange={(e) => setCategory(e.target.value as typeof category)} className="field">
-                <option value="LIPSTICK">Lipstick</option>
-                <option value="LIP_GLOSS">Lip gloss</option>
-                <option value="LIP_LINER">Lip liner</option>
-                <option value="LIP_OIL">Lip oil</option>
-                <option value="LIP_CARE">Lip care (scrubs, masks, balms)</option>
-                <option value="BUNDLE">Bundle / set</option>
-              </select>
-            </Field>
+            <div className="flex flex-col gap-1.5">
+              <Field label="Category">
+                <select name="categoryId" defaultValue={product?.categoryId ?? categories[0]?.id ?? ''} required className="field">
+                  {!categories.length && <option value="">Add a category first</option>}
+                  {categories.map((c) => (
+                    <option key={c.id} value={c.id}>{c.name}</option>
+                  ))}
+                </select>
+              </Field>
+              <Link href="/admin/categories/new" target="_blank" className="link-underline self-start text-xs text-muted">+ Add a new category</Link>
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Field label="Brand">
+                <select name="brandId" defaultValue={product?.brandId ?? ''} className="field">
+                  <option value="">No brand</option>
+                  {brands.map((b) => (
+                    <option key={b.id} value={b.id}>{b.name}</option>
+                  ))}
+                </select>
+              </Field>
+              <Link href="/admin/brands/new" target="_blank" className="link-underline self-start text-xs text-muted">+ Add a new brand</Link>
+            </div>
             <Field label="Short line under the name" hint="e.g. Liquid matte · 4 ml"><input name="subtitle" defaultValue={product?.subtitle ?? ''} className="field" /></Field>
             <Field label="Badge" hint="New, Bestseller, Back in stock…"><input name="badge" defaultValue={product?.badge ?? ''} className="field" /></Field>
             <Field label="Price (KSh)" hint="Shades can override this, e.g. mini vs full size"><input name="price" type="number" min={1} required defaultValue={product?.price} className="field" /></Field>
@@ -105,9 +134,35 @@ export function ProductForm({ product, all, pairings }: { product?: Product & { 
             ))}
           </AnimatePresence>
         </ul>
-        <button type="button" onClick={() => setRows((r) => [...r, { key: k(), colour: r.at(-1)?.colour ?? '', colourHex: r.at(-1)?.colourHex ?? '#C86FE6', size: r.at(-1)?.size ?? 'Full size', sku: '', stock: 0, price: null }])} className="flex min-h-11 items-center gap-2 self-start text-sm">
+        <button type="button" onClick={() => setRows((r) => [...r, { key: k(), colour: r.at(-1)?.colour ?? '', colourHex: r.at(-1)?.colourHex ?? '#C86FE6', size: r.at(-1)?.size ?? 'Full size', sku: '', stock: 0, price: null, image: r.at(-1)?.image ?? null }])} className="flex min-h-11 items-center gap-2 self-start text-sm">
           <Plus size={15} /> Add a row
         </button>
+
+        {shades.length > 0 && (
+          <div className="mt-2 flex flex-col gap-3 border-t border-line pt-5">
+            <div className="flex flex-col gap-1">
+              <h3 className="font-display text-xl">Shade photos</h3>
+              <p className="text-xs text-muted">One photo per shade. On the store, hovering or tapping a shade shows its photo. A shade without a photo shows the main product photo.</p>
+            </div>
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+              {shades.map((sh) => (
+                <div key={sh.name} className="flex flex-col gap-1">
+                  <span className="flex items-center gap-2 text-sm">
+                    <span className="h-4 w-4 shrink-0 rounded-full border border-line" style={{ background: sh.hex }} />
+                    <span className="truncate">{sh.name}</span>
+                  </span>
+                  <ImageField
+                    name={`shadeImage:${sh.name}`}
+                    label=""
+                    aspect="aspect-[3/4]"
+                    defaultValue={sh.image}
+                    onChange={(url) => setShadeImage(sh.name, url)}
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </section>
 
       <section className="border border-line bg-card p-5 md:p-6">
