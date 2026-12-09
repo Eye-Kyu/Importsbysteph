@@ -1,7 +1,7 @@
 'use server'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
-import { and, eq, inArray, notInArray } from 'drizzle-orm'
+import { and, eq, inArray, notInArray, sql } from 'drizzle-orm'
 import bcrypt from 'bcryptjs'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { cloudinaryConfig, uploadToCloudinary } from '@/lib/cloudinary'
@@ -9,7 +9,7 @@ import path from 'node:path'
 import { db, schema } from '@/db'
 import { createSession, destroySession, requireAdmin } from '@/lib/auth'
 import { rateLimit } from '@/lib/rate-limit'
-import { isVideoUrl, slugify } from '@/lib/format'
+import { isVideoUrl, normalizePhone, slugify } from '@/lib/format'
 import type { Category, OrderStatus } from '@/db/schema'
 import { headers } from 'next/headers'
 
@@ -111,21 +111,23 @@ export async function saveProduct(_: ActionState, f: FormData): Promise<ActionSt
     slug,
     category,
     subtitle: opt(f, 'subtitle'),
-    description: str(f, 'description'),
     price,
     compareAt: num(f, 'compareAt'),
     badge: opt(f, 'badge'),
     featured: bool(f, 'featured'),
     active: bool(f, 'active'),
-    swatchNote: opt(f, 'swatchNote'),
     details: str(f, 'details').split('\n').map((x) => x.trim()).filter(Boolean),
     images,
-    benefit: opt(f, 'benefit'),
-    finish: opt(f, 'finish'),
-    coverage: num(f, 'coverage'),
-    wearTime: opt(f, 'wearTime'),
-    ingredients: opt(f, 'ingredients'),
-    howToUse: opt(f, 'howToUse'),
+    // Description, swatch note and lip profile are no longer in the admin form.
+    // Only write them when a form sends them, so editing a product keeps any existing values.
+    ...(f.has('description') && { description: str(f, 'description') }),
+    ...(f.has('swatchNote') && { swatchNote: opt(f, 'swatchNote') }),
+    ...(f.has('benefit') && { benefit: opt(f, 'benefit') }),
+    ...(f.has('finish') && { finish: opt(f, 'finish') }),
+    ...(f.has('coverage') && { coverage: num(f, 'coverage') }),
+    ...(f.has('wearTime') && { wearTime: opt(f, 'wearTime') }),
+    ...(f.has('ingredients') && { ingredients: opt(f, 'ingredients') }),
+    ...(f.has('howToUse') && { howToUse: opt(f, 'howToUse') }),
   }
 
   let productId: string
@@ -133,7 +135,7 @@ export async function saveProduct(_: ActionState, f: FormData): Promise<ActionSt
     productId = await db.transaction(async (tx) => {
       let pid = id
       if (pid) await tx.update(s.products).set(data).where(eq(s.products.id, pid))
-      else pid = (await tx.insert(s.products).values(data).returning({ id: s.products.id }))[0].id
+      else pid = (await tx.insert(s.products).values({ description: '', ...data }).returning({ id: s.products.id }))[0].id
 
       const keep = variants.filter((v) => v.id).map((v) => v.id!)
       // Remove variants the owner deleted (order history keeps its own copy of names/sizes)
@@ -198,6 +200,90 @@ export async function setOrderStatus(f: FormData) {
   if (!allowed.includes(status)) return
   await db.update(s.orders).set({ status }).where(eq(s.orders.id, id))
   revalidatePath('/admin', 'layout')
+}
+
+type SaleLine = { variantId: string; qty: number; price: number }
+const SALE_PAYMENTS = ['CASH', 'MPESA', 'CARD'] as const
+
+/** A sale made in person: recorded as paid and handed over, and stock comes off straight away. */
+export async function recordSale(_: ActionState, f: FormData): Promise<ActionState> {
+  await requireAdmin()
+  let lines: SaleLine[]
+  try {
+    lines = JSON.parse(str(f, 'lines') || '[]')
+  } catch {
+    return { error: 'The items could not be read.' }
+  }
+  lines = lines.filter((l) => l.variantId && Number.isInteger(l.qty) && l.qty > 0)
+  if (!lines.length) return { error: 'Add at least one item to the sale.' }
+  if (lines.some((l) => !Number.isFinite(l.price) || l.price < 0)) return { error: 'Check the prices — they can’t be negative.' }
+  const payment = str(f, 'payment') as (typeof SALE_PAYMENTS)[number]
+  if (!SALE_PAYMENTS.includes(payment)) return { error: 'Choose how the client paid.' }
+  const reference = opt(f, 'reference')?.toUpperCase() ?? null
+  const rawPhone = str(f, 'phone')
+  const phone = rawPhone ? normalizePhone(rawPhone) : ''
+  if (phone === null) return { error: 'That phone number doesn’t look right. Use 07… or leave it blank.' }
+
+  // The same shade can be added twice; check stock against the combined quantity.
+  const wanted = new Map<string, number>()
+  for (const l of lines) wanted.set(l.variantId, (wanted.get(l.variantId) ?? 0) + l.qty)
+  const variants = await db.query.variants.findMany({ where: inArray(s.variants.id, [...wanted.keys()]), with: { product: true } })
+  for (const [vid, qty] of wanted) {
+    const v = variants.find((x) => x.id === vid)
+    if (!v) return { error: 'One of the items no longer exists. Reload the page and try again.' }
+    if (qty > v.stock) return { error: `Only ${v.stock} left of ${v.product.name} · ${v.colour} (${v.size}).` }
+  }
+
+  const subtotal = lines.reduce((n, l) => n + Math.round(l.price) * l.qty, 0)
+  let orderId: string
+  try {
+    orderId = await db.transaction(async (tx) => {
+      const [o] = await tx
+        .insert(s.orders)
+        .values({
+          channel: 'IN_STORE',
+          customerName: str(f, 'customerName') || 'Walk-in customer',
+          phone,
+          deliveryMethod: 'In store',
+          address: 'Collected in store',
+          deliveryFee: 0,
+          subtotal,
+          total: subtotal,
+          paymentMethod: payment,
+          mpesaReceipt: reference,
+          mpesaResultDesc: 'Sold in store',
+          status: 'DELIVERED',
+          paidAt: new Date(),
+        })
+        .returning({ id: s.orders.id })
+      for (const l of lines) {
+        const v = variants.find((x) => x.id === l.variantId)!
+        await tx.insert(s.orderItems).values({
+          orderId: o.id,
+          productId: v.productId,
+          variantId: v.id,
+          name: v.product.name,
+          colour: v.colour,
+          size: v.size,
+          price: Math.round(l.price),
+          qty: l.qty,
+        })
+      }
+      for (const [vid, qty] of wanted) {
+        await tx
+          .update(s.variants)
+          .set({ stock: sql`GREATEST(${s.variants.stock} - ${qty}, 0)` })
+          .where(eq(s.variants.id, vid))
+      }
+      return o.id
+    })
+  } catch (e) {
+    console.error('recordSale failed', e)
+    return { error: 'The sale couldn’t be saved. Please try again.' }
+  }
+  revalidatePath('/admin', 'layout')
+  revalidateStore()
+  redirect(`/admin/orders/${orderId}`)
 }
 
 /* ─── Campaigns ──────────────────────────────────────── */

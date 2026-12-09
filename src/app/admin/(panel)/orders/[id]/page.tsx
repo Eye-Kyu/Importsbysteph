@@ -9,7 +9,7 @@ import { StatusPill, SubmitButton } from '@/components/admin/ui'
 import { ksh, prettyPhone } from '@/lib/format'
 import { getSettings } from '@/lib/settings'
 import { waTo } from '@/lib/whatsapp-number'
-import { clientBrief, type BriefOrder } from '@/lib/order-messages'
+import { clientBrief, paymentLine, type BriefOrder } from '@/lib/order-messages'
 
 const FLOW = ['PAID', 'PROCESSING', 'DISPATCHED', 'DELIVERED'] as const
 const NEXT: Record<string, { to: string; label: string; msg: (n: string, no: number) => string } | undefined> = {
@@ -26,6 +26,7 @@ export default async function OrderDetail({ params }: { params: Promise<{ id: st
   const first = o.customerName.split(' ')[0]
   const d = settings.delivery.find((x) => x.id === o.deliveryMethod)
   const at = FLOW.indexOf(o.status as (typeof FLOW)[number])
+  const inStore = o.channel === 'IN_STORE'
 
   return (
     <>
@@ -38,7 +39,7 @@ export default async function OrderDetail({ params }: { params: Promise<{ id: st
         action={<StatusPill status={o.status} />}
       />
 
-      {at >= 0 && (
+      {at >= 0 && !inStore && (
         <ol className="mb-6 grid grid-cols-4 gap-1" aria-label="Progress">
           {FLOW.map((f, i) => (
             <li key={f} className="flex flex-col gap-2">
@@ -64,7 +65,7 @@ export default async function OrderDetail({ params }: { params: Promise<{ id: st
           </ul>
           <dl className="mt-4 grid gap-2 border-t border-line pt-4 text-sm">
             <div className="flex justify-between"><dt className="text-muted">Subtotal</dt><dd>{ksh(o.subtotal)}</dd></div>
-            <div className="flex justify-between"><dt className="text-muted">{d?.title ?? o.deliveryMethod}</dt><dd>{o.deliveryFee ? ksh(o.deliveryFee) : 'Free'}</dd></div>
+            {!inStore && <div className="flex justify-between"><dt className="text-muted">{d?.title ?? o.deliveryMethod}</dt><dd>{o.deliveryFee ? ksh(o.deliveryFee) : 'Free'}</dd></div>}
             <div className="flex justify-between font-display text-2xl"><dt>Total</dt><dd>{ksh(o.total)}</dd></div>
           </dl>
           {o.giftWrap && (
@@ -79,23 +80,28 @@ export default async function OrderDetail({ params }: { params: Promise<{ id: st
           <section className="flex flex-col gap-3 border border-line bg-card p-5 text-sm md:p-6">
             <h2 className="font-display text-2xl">Customer</h2>
             <p>{o.customerName}</p>
-            <p>
-              <a href={`tel:+${o.phone}`} className="link-underline">{prettyPhone(o.phone)}</a>
-              {o.email && <> · {o.email}</>}
-            </p>
-            <p className="text-muted">{o.address}</p>
+            {(o.phone || o.email) && (
+              <p>
+                {o.phone && <a href={`tel:+${o.phone}`} className="link-underline">{prettyPhone(o.phone)}</a>}
+                {o.phone && o.email && ' · '}
+                {o.email}
+              </p>
+            )}
+            <p className="text-muted">{inStore ? 'Sold in store' : o.address}</p>
             <p className="text-xs text-muted">
-              {o.paymentMethod === 'CARD' ? 'Card' : 'M-Pesa'}: {o.mpesaReceipt ?? o.paymentReference ?? '—'} {o.mpesaResultDesc && `· ${o.mpesaResultDesc}`}
+              {inStore
+                ? `Paid: ${paymentLine(o as BriefOrder)}`
+                : <>{o.paymentMethod === 'CARD' ? 'Card' : 'M-Pesa'}: {o.mpesaReceipt ?? o.paymentReference ?? '—'} {o.mpesaResultDesc && `· ${o.mpesaResultDesc}`}</>}
             </p>
-            <a
+            {o.phone && <a
               href={`https://wa.me/${o.phone}?text=${encodeURIComponent(step ? step.msg(first, o.number) : `Hi ${first}, this is Imports by Steph about order #${o.number}.`)}`}
               target="_blank"
               rel="noopener noreferrer"
               className="btn btn-line mt-2"
             >
               <MessageCircle size={16} /> Message on WhatsApp
-            </a>
-            {!['PENDING_PAYMENT', 'FAILED', 'CANCELLED'].includes(o.status) && (
+            </a>}
+            {o.phone && !['PENDING_PAYMENT', 'FAILED', 'CANCELLED'].includes(o.status) && (
               <a href={waTo(o.phone, clientBrief(o as BriefOrder, d?.title))} target="_blank" rel="noopener noreferrer" className="btn btn-accent">
                 <MessageCircle size={16} /> Send thank-you brief
               </a>

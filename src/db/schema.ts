@@ -36,7 +36,7 @@ export const orderStatusEnum = pgEnum('order_status', [
   'DELIVERED',
   'CANCELLED',
 ])
-export const paymentMethodEnum = pgEnum('payment_method', ['MPESA', 'CARD'])
+export const paymentMethodEnum = pgEnum('payment_method', ['MPESA', 'CARD', 'CASH'])
 
 export type Category = (typeof categoryEnum.enumValues)[number]
 export type OrderStatus = (typeof orderStatusEnum.enumValues)[number]
@@ -179,6 +179,8 @@ export const orders = pgTable(
     giftWrap: boolean('gift_wrap').notNull().default(false),
     giftNote: text('gift_note'),
     paymentMethod: paymentMethodEnum('payment_method').notNull().default('MPESA'),
+    /** ONLINE = checkout on the store; IN_STORE = sold in person, recorded from the admin. */
+    channel: text('channel').$type<'ONLINE' | 'IN_STORE'>().notNull().default('ONLINE'),
     status: orderStatusEnum('status').notNull().default('PENDING_PAYMENT'),
     mpesaCheckoutRequestId: text('mpesa_checkout_request_id'),
     mpesaMerchantRequestId: text('mpesa_merchant_request_id'),

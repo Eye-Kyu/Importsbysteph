@@ -7,7 +7,7 @@ import { useCart } from '@/store/cart'
  * Runs on the order page: empties the bag once the order is paid, keeps checking
  * while a payment is being confirmed, and offers “Try again” when it failed.
  */
-export function OrderPayActions({ id, status, method }: { id: string; status: string; method: 'MPESA' | 'CARD' }) {
+export function OrderPayActions({ id, status, method }: { id: string; status: string; method: 'MPESA' | 'CARD' | 'CASH' }) {
   const router = useRouter()
   const clear = useCart((s) => s.clear)
   const [busy, setBusy] = useState(false)
