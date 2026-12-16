@@ -1,6 +1,6 @@
 'use client'
 import { Moon, Sun } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useLayoutEffect, useState } from 'react'
 import { flushSync } from 'react-dom'
 
 type Theme = 'day' | 'night'
@@ -9,8 +9,18 @@ type Theme = 'day' | 'night'
 export function ThemeToggle({ withLabel = true }: { withLabel?: boolean }) {
   const [theme, setTheme] = useState<Theme>('day')
 
-  useEffect(() => {
-    setTheme((document.documentElement.dataset.theme as Theme) || 'day')
+  // Re-apply the theme before paint: in dev, Strict Mode's remount resets <html>
+  // attributes and clears the data-theme set by the inline script. No-op in production.
+  useLayoutEffect(() => {
+    let t: Theme = 'day'
+    try {
+      const saved = localStorage.getItem('ibs-theme')
+      t = saved === 'day' || saved === 'night'
+        ? saved
+        : matchMedia('(prefers-color-scheme: dark)').matches ? 'night' : 'day'
+    } catch {}
+    document.documentElement.dataset.theme = t
+    setTheme(t)
   }, [])
 
   function apply(next: Theme) {

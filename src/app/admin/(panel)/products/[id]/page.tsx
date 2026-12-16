@@ -2,7 +2,8 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { asc, eq } from 'drizzle-orm'
 import { db, schema } from '@/db'
-import { deleteProduct } from '@/app/admin/actions'
+import { archiveProduct, deleteProductPermanently, restoreProduct } from '@/app/admin/actions'
+import { DeleteForm } from '@/components/admin/ui'
 import { PageHead } from '@/components/admin/AdminShell'
 import { ProductForm } from '@/components/admin/ProductForm'
 import { getBrands, getCategories } from '@/lib/queries'
@@ -23,11 +24,24 @@ export default async function EditProduct({ params }: { params: Promise<{ id: st
         action={
           <div className="flex gap-3">
             <a href={`/product/${product.slug}`} target="_blank" className="btn btn-line min-h-11">View on store</a>
-            {product.active && (
-              <form action={deleteProduct}>
+            {product.active ? (
+              <form action={archiveProduct}>
                 <input type="hidden" name="id" value={product.id} />
                 <button className="btn min-h-11 text-muted hover:text-accent-text">Archive</button>
               </form>
+            ) : (
+              <>
+                <form action={restoreProduct}>
+                  <input type="hidden" name="id" value={product.id} />
+                  <button className="btn btn-line min-h-11">Restore</button>
+                </form>
+                <DeleteForm
+                  action={deleteProductPermanently}
+                  id={product.id}
+                  label="Delete permanently"
+                  confirmText={`Delete “${product.name}” for good? This can’t be undone. Past orders keep their item details.`}
+                />
+              </>
             )}
           </div>
         }

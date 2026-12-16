@@ -23,6 +23,16 @@ const num = (f: FormData, k: string) => {
   return v === '' ? null : Number(v)
 }
 const bool = (f: FormData, k: string) => f.get(k) === 'on' || f.get(k) === 'true'
+/** Parse a JSON form field; null when it's malformed or not an array. */
+function parseJson<T extends unknown[]>(raw: string, fallback: T): T | null {
+  if (!raw) return fallback
+  try {
+    const v = JSON.parse(raw)
+    return Array.isArray(v) ? (v as T) : null
+  } catch {
+    return null
+  }
+}
 
 function revalidateStore() {
   revalidatePath('/', 'layout')
@@ -101,7 +111,8 @@ export async function saveProduct(_: ActionState, f: FormData): Promise<ActionSt
     return { error: 'Variants could not be read.' }
   }
   if (!variants.length) return { error: 'Add at least one shade with stock.' }
-  const images = JSON.parse(str(f, 'images') || '[]') as string[]
+  const images = parseJson<string[]>(str(f, 'images'), [])
+  if (!images) return { error: 'The photos could not be read. Reload the page and try again.' }
   const categoryId = opt(f, 'categoryId')
   const brandId = opt(f, 'brandId')
   const slug = slugify(str(f, 'slug') || name)
@@ -172,21 +183,72 @@ export async function saveProduct(_: ActionState, f: FormData): Promise<ActionSt
   return { ok: true, message: 'Saved' }
 }
 
-export async function deleteProduct(f: FormData) {
+/** Hide a product from the store. It can be restored, or deleted for good from the Archived tab. */
+export async function archiveProduct(f: FormData) {
   await requireAdmin()
   const id = str(f, 'id')
-  // Archive instead of deleting, so past orders still link up
   await db.update(s.products).set({ active: false }).where(eq(s.products.id, id))
+  revalidatePath('/admin', 'layout')
+  revalidateStore()
+  redirect('/admin/products?archived=1')
+}
+
+export async function restoreProduct(f: FormData) {
+  await requireAdmin()
+  const id = str(f, 'id')
+  await db.update(s.products).set({ active: true }).where(eq(s.products.id, id))
+  revalidatePath('/admin', 'layout')
   revalidateStore()
   redirect('/admin/products')
 }
 
-export async function quickStock(f: FormData) {
+/**
+ * Delete an archived product for good. Its shades, reviews and look/campaign links go with it;
+ * past orders keep their own copy of the item name, shade, size and price.
+ */
+export async function deleteProductPermanently(_: ActionState, f: FormData): Promise<ActionState> {
+  await requireAdmin()
+  const id = str(f, 'id')
+  const product = await db.query.products.findFirst({ where: eq(s.products.id, id), columns: { active: true } })
+  if (!product) return { error: 'That product no longer exists.' }
+  if (product.active) return { error: 'Archive the product first, then delete it.' }
+  try {
+    await db.delete(s.products).where(and(eq(s.products.id, id), eq(s.products.active, false)))
+  } catch (e) {
+    console.error('deleteProductPermanently failed', e)
+    return { error: 'Could not delete. Please try again.' }
+  }
+  revalidatePath('/admin', 'layout')
+  revalidateStore()
+  redirect('/admin/products?archived=1')
+}
+
+export async function deleteAllArchived(_: ActionState, f: FormData): Promise<ActionState> {
+  await requireAdmin()
+  if (str(f, 'confirm') !== 'DELETE') return { error: 'Not confirmed.' }
+  let n: number
+  try {
+    n = (await db.delete(s.products).where(eq(s.products.active, false)).returning({ id: s.products.id })).length
+  } catch (e) {
+    console.error('deleteAllArchived failed', e)
+    return { error: 'Could not delete. Please try again.' }
+  }
+  revalidatePath('/admin', 'layout')
+  revalidateStore()
+  return { ok: true, message: n ? `Deleted ${n} archived product${n === 1 ? '' : 's'}.` : 'No archived products to delete.' }
+}
+
+/** Set one shade's stock from the Products list. */
+export async function quickStock(_: ActionState, f: FormData): Promise<ActionState> {
   await requireAdmin()
   const id = str(f, 'variantId')
-  const stock = Math.max(0, Number(f.get('stock')) || 0)
-  await db.update(s.variants).set({ stock }).where(eq(s.variants.id, id))
+  const stock = Number(str(f, 'stock'))
+  if (!Number.isInteger(stock) || stock < 0) return { error: 'Stock must be a whole number, 0 or more.' }
+  const updated = await db.update(s.variants).set({ stock }).where(eq(s.variants.id, id)).returning({ id: s.variants.id })
+  if (!updated.length) return { error: 'That shade no longer exists. Reload the page.' }
+  revalidatePath('/admin', 'layout')
   revalidateStore()
+  return { ok: true, message: `Stock set to ${stock}.` }
 }
 
 /* ─── Orders ─────────────────────────────────────────── */
@@ -384,7 +446,8 @@ export async function saveCampaign(_: ActionState, f: FormData): Promise<ActionS
   if (isNaN(+startsAt) || isNaN(+endsAt)) return { error: 'Set when the campaign starts and ends.' }
   if (endsAt <= startsAt) return { error: 'The end must be after the start.' }
   if (!str(f, 'headline')) return { error: 'Write a headline for the homepage.' }
-  const productIds = JSON.parse(str(f, 'products') || '[]') as string[]
+  const productIds = parseJson<string[]>(str(f, 'products'), [])
+  if (!productIds) return { error: 'The product list could not be read. Reload the page and try again.' }
   const data = {
     title: str(f, 'title') || str(f, 'headline'),
     eyebrow: opt(f, 'eyebrow'),
@@ -402,14 +465,22 @@ export async function saveCampaign(_: ActionState, f: FormData): Promise<ActionS
     published: bool(f, 'published'),
     lookId: opt(f, 'lookId'),
   }
-  const cid = await db.transaction(async (tx) => {
-    let cid = id
-    if (cid) await tx.update(s.campaigns).set(data).where(eq(s.campaigns.id, cid))
-    else cid = (await tx.insert(s.campaigns).values(data).returning({ id: s.campaigns.id }))[0].id
-    await tx.delete(s.campaignProducts).where(eq(s.campaignProducts.campaignId, cid))
-    if (productIds.length) await tx.insert(s.campaignProducts).values(productIds.map((productId, i) => ({ campaignId: cid!, productId, sortOrder: i })))
-    return cid
-  })
+  let cid: string
+  try {
+    cid = await db.transaction(async (tx) => {
+      let cid = id
+      if (cid) await tx.update(s.campaigns).set(data).where(eq(s.campaigns.id, cid))
+      else cid = (await tx.insert(s.campaigns).values(data).returning({ id: s.campaigns.id }))[0].id
+      await tx.delete(s.campaignProducts).where(eq(s.campaignProducts.campaignId, cid))
+      // De-duplicate: the same product twice would break the (campaign, product) key.
+      const unique = [...new Set(productIds)]
+      if (unique.length) await tx.insert(s.campaignProducts).values(unique.map((productId, i) => ({ campaignId: cid!, productId, sortOrder: i })))
+      return cid
+    })
+  } catch (e) {
+    console.error('saveCampaign failed', e)
+    return { error: 'Could not save. A chosen product may have been deleted — reload and try again.' }
+  }
   revalidateStore()
   if (!id) redirect(`/admin/campaigns/${cid}?saved=1`)
   return { ok: true, message: data.published ? 'Saved — it goes live on schedule.' : 'Saved as a draft.' }
@@ -429,7 +500,8 @@ export async function saveLook(_: ActionState, f: FormData): Promise<ActionState
   const id = opt(f, 'id')
   const title = str(f, 'title')
   if (!title) return { error: 'Give the look a title.' }
-  const spots = JSON.parse(str(f, 'spots') || '[]') as { productId: string; x: number; y: number }[]
+  const spots = parseJson<{ productId: string; x: number; y: number }[]>(str(f, 'spots'), [])
+  if (!spots) return { error: 'The hotspots could not be read. Reload the page and try again.' }
   const data = { title, slug: slugify(str(f, 'slug') || title), subtitle: opt(f, 'subtitle'), image: opt(f, 'image'), active: bool(f, 'active') }
   let lid: string
   try {
@@ -441,8 +513,10 @@ export async function saveLook(_: ActionState, f: FormData): Promise<ActionState
       if (spots.length) await tx.insert(s.hotspots).values(spots.map((h, i) => ({ lookId: lid!, productId: h.productId, x: h.x, y: h.y, sortOrder: i })))
       return lid
     })
-  } catch {
-    return { error: 'That slug is already used by another look.' }
+  } catch (e) {
+    if (slugTaken(e)) return { error: 'That slug is already used by another look.' }
+    console.error('saveLook failed', e)
+    return { error: 'Could not save. Please try again.' }
   }
   revalidateStore()
   if (!id) redirect(`/admin/looks/${lid}?saved=1`)
@@ -480,8 +554,13 @@ export async function saveStory(_: ActionState, f: FormData): Promise<ActionStat
     expiresAt: expires ? new Date(`${expires}T23:59:59+03:00`) : null,
   }
   let sid = id
-  if (sid) await db.update(s.stories).set(data).where(eq(s.stories.id, sid))
-  else sid = (await db.insert(s.stories).values(data).returning({ id: s.stories.id }))[0].id
+  try {
+    if (sid) await db.update(s.stories).set(data).where(eq(s.stories.id, sid))
+    else sid = (await db.insert(s.stories).values(data).returning({ id: s.stories.id }))[0].id
+  } catch (e) {
+    console.error('saveStory failed', e)
+    return { error: 'Could not save. Please try again.' }
+  }
   revalidateStore()
   if (!id) redirect(`/admin/stories/${sid}?saved=1`)
   return { ok: true, message: 'Saved' }
@@ -518,7 +597,8 @@ export async function setReview(f: FormData) {
 
 export async function saveSettings(_: ActionState, f: FormData): Promise<ActionState> {
   await requireAdmin()
-  const raw = JSON.parse(str(f, 'delivery') || '[]') as { id?: string; title?: string; sub?: string; fee?: number }[]
+  const raw = parseJson<{ id?: string; title?: string; sub?: string; fee?: number }[]>(str(f, 'delivery'), [])
+  if (!raw) return { error: 'The delivery options could not be read. Reload the page and try again.' }
   const seen = new Set<string>()
   const delivery = raw
     .filter((d) => d.title?.trim())

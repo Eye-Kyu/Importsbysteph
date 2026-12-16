@@ -301,13 +301,44 @@ export function StatusPill({ status }: { status: string }) {
 }
 
 /** Delete button whose server action can refuse (e.g. “still has products”) and say why. */
-export function DeleteForm({ action, id, label = 'Delete' }: { action: (s: ActionState, f: FormData) => Promise<ActionState>; id: string; label?: string }) {
+export function DeleteForm({
+  action,
+  id,
+  label = 'Delete',
+  confirmText,
+  fields,
+  className,
+}: {
+  action: (s: ActionState, f: FormData) => Promise<ActionState>
+  id?: string
+  label?: React.ReactNode
+  /** Asked in a browser confirm() before the action runs. */
+  confirmText?: string
+  /** Extra hidden fields to post. */
+  fields?: Record<string, string>
+  className?: string
+}) {
   const [state, run] = useAction(action)
   return (
-    <form action={run}>
-      <input type="hidden" name="id" value={id} />
+    <form
+      action={run}
+      onSubmit={(e) => {
+        if (confirmText && !window.confirm(confirmText)) e.preventDefault()
+      }}
+    >
+      {id && <input type="hidden" name="id" value={id} />}
+      {fields && Object.entries(fields).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
       <ActionNotice state={state} />
-      <button className="btn min-h-11 text-muted hover:text-accent-text">{label}</button>
+      <DeleteButton className={className}>{label}</DeleteButton>
     </form>
+  )
+}
+
+function DeleteButton({ children, className }: { children: React.ReactNode; className?: string }) {
+  const { pending } = useFormStatus()
+  return (
+    <button disabled={pending} className={clsx('btn min-h-11 text-muted hover:text-accent-text', className)}>
+      {pending ? <Loader2 size={16} className="animate-spin" /> : children}
+    </button>
   )
 }
